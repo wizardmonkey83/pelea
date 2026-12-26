@@ -1,26 +1,37 @@
 import type Phaser from 'phaser';
-import { decide } from '../core/ai.ts';
+import { answerBattle, decide, wantsHelper } from '../core/ai.ts';
 import type { Animal } from '../core/animals.ts';
 import {
-  BASKET_SIZE, MAX_SQUAD, NO_ANSWER, canCallHelper, endTurn, hasActions, isWalkover, moveSquad, moveTargets, newConquest, owned,
+  BASKET_SIZE, MAX_SQUAD, NO_ANSWER, callHelper, canCallHelper, endTurn, forage, hasActions, isWalkover, moveSquad, moveTargets, newConquest, owned,
   resolveBattle, stampedeAnimals, targets, type BattleResult, type Conquest,
 } from '../core/conquest.ts';
-import { MAP_H, MAP_W, SAVANNA } from '../core/map.ts';
-import { BaseScene, type Action } from './base-scene.ts';
+import { MAP_H, MAP_W, type Terrain } from '../core/map.ts';
+import { shuffle } from '../core/rng.ts';
+import { BaseScene, pads, type Action } from './base-scene.ts';
 import type { BattleData } from './battle-scene.ts';
+import { padPlayer } from './player-input.ts';
+import { clearStop } from './save.ts';
 import { play } from './sfx.ts';
-import { shared, type MatchSetup } from './state.ts';
+import type { ForageData } from './solo-scene.ts';
+import { makeTerrain } from './sprites.ts';
+import { isDuo, shared, terrainOf, type MatchSetup, type Seat } from './state.ts';
 import { C, H, W, button, hex, label, panel } from './theme.ts';
 
 const SCALE = 5;
 const LEFT = (W - MAP_W * SCALE) / 2;
 const TOP = 138;
-export const HUMAN = 0;
+const FORAGE_MIN_MS = 6000;
+const FORAGE_MAX_MS = 30_000;
 
 export class ConquestScene extends BaseScene {
   private setup!: MatchSetup;
   private g!: Conquest;
-  private animals!: [Animal, Animal];
+  /** In turn order, which is shuffled for each match; indexes match patch owners. */
+  private seats: Seat[] = [];
+  private terrain!: Terrain;
+  private duo = false;
+  /** Foraging is offered once per rival's turn, so big matches keep moving. */
+  private foraged = false;
   private cursor = 0;
   private selected: number | null = null;
   private busy = false;
@@ -37,20 +48,18 @@ export class ConquestScene extends BaseScene {
 
   create(): void {
     this.setupInput();
-    const { terrain } = shared;
-    this.animals = [this.setup.human, this.setup.rival];
-    this.g = newConquest(terrain.neighbours, 2, Math.random);
-    // Either side may open; the later player always gets the head-start animals.
-    if (Math.random() < 0.5) {
-      this.g.patches.forEach((p) => { p.owner = 1 - p.owner; p.squad.fill(p.owner); });
-      this.g.turn = 1;
-    }
+    const { biome } = this.setup;
+    const terrain = (this.terrain = terrainOf(biome));
+    makeTerrain(this, biome, terrain);
+    this.seats = shuffle(this.setup.seats, Math.random);
+    this.duo = isDuo(this.seats);
+    this.g = newConquest(terrain.neighbours, this.seats.length, Math.random);
     this.selected = null; this.moving = null; this.busy = false;
     const art = (key: string, y = TOP) => this.add.image(LEFT, y, key).setOrigin(0).setScale(SCALE);
-    art('terrain');
-    this.tints = terrain.centres.map((_, i) => art(`patch-${i}`).setAlpha(0.42));
-    art('scenery');
-    this.edges = terrain.centres.map((_, i) => art(`edge-${i}`).setVisible(false));
+    art(`terrain-${biome.id}`);
+    this.tints = terrain.centres.map((_, i) => art(`patch-${biome.id}-${i}`).setAlpha(0.5));
+    art(`scenery-${biome.id}`);
+    this.edges = terrain.centres.map((_, i) => art(`edge-${biome.id}-${i}`).setVisible(false));
     this.squads = this.add.container(0, 0);
     this.hud = this.add.container(0, 0);
     this.hint = label(this, 90, 1018, '', 28, C.cream, 0);
@@ -65,7 +74,7 @@ export class ConquestScene extends BaseScene {
       const id = under(p);
       if (id >= 0) { this.cursor = id; this.press(id); } else { this.selected = null; this.refresh(); }
     });
-    this.cursor = owned(this.g, HUMAN)[0];
+    this.cursor = owned(this.g, this.me)[0];
     this.refresh();
     this.startTurn();
   }
@@ -77,13 +86,19 @@ export class ConquestScene extends BaseScene {
     this.edges.forEach((e, i) => { if (reach.includes(i) && i !== this.cursor) e.setAlpha(pulse); });
   }
 
-  private get mine(): boolean { return !this.busy && this.g.turn === HUMAN && this.g.winner === null; }
+  /** The only person's seat, or player 1's. */
+  private get me(): number { return this.seats.findIndex((s) => s.human === 0); }
+  private get turnSeat(): Seat { return this.seats[this.g.turn]; }
+  private animal(owner: number): Animal { return this.seats[owner].animal; }
+  private get mine(): boolean { return !this.busy && this.turnSeat.human !== null && this.g.winner === null; }
   private reach(): number[] {
     return this.selected === null ? [] : [...targets(this.g, this.selected), ...moveTargets(this.g, this.selected)];
   }
 
   // ---- input ----
-  protected onAction(a: Action): void {
+  protected onAction(a: Action, pad: number): void {
+    // With a controller each, only the player whose turn it is can steer. The keyboard is always shared.
+    if (this.duo && pad >= 0 && a !== 'menu' && pads().length >= 2 && this.turnSeat.human !== padPlayer(pad, true)) return;
     if (this.moving) { this.adjustMove(a); return; }
     if (a === 'left' || a === 'right' || a === 'up' || a === 'down') this.steer(a);
     if (a === 'ok') this.press(this.cursor);
@@ -94,7 +109,7 @@ export class ConquestScene extends BaseScene {
   }
 
   private steer(a: 'left' | 'right' | 'up' | 'down'): void {
-    const { centres } = shared.terrain;
+    const { centres } = this.terrain;
     const from = centres[this.cursor];
     const [dx, dy] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[a];
     let best = -1, bestScore = Infinity;
@@ -134,7 +149,7 @@ export class ConquestScene extends BaseScene {
     this.moveBox = this.add.container(0, 0, [
       this.add.rectangle(W / 2, H / 2, W, H, 0, 0.35).setInteractive(),
       panel(this, W / 2, H / 2, 820, 330, C.panel, C.gold),
-      label(this, W / 2, H / 2 - 105, `Move to ${SAVANNA.patches[m.to].name}`, 40, C.gold),
+      label(this, W / 2, H / 2 - 105, `Move to ${this.setup.biome.patches[m.to].name}`, 40, C.gold),
       label(this, W / 2, H / 2 - 20, `${m.count}`, 84),
       label(this, W / 2, H / 2 + 38, 'Both patches rest until next turn', 24, 0xb9a3b5),
       button(this, W / 2 - 170, H / 2 - 20, 90, '<', () => step(-1)), button(this, W / 2 + 170, H / 2 - 20, 90, '>', () => step(1)),
@@ -159,10 +174,12 @@ export class ConquestScene extends BaseScene {
   }
 
   private startTurn(): void {
-    if (this.g.turn === HUMAN) {
-      this.busy = false; this.toast('Your turn'); this.refresh(); this.autoEnd();
+    this.foraged = false;
+    if (this.turnSeat.human !== null) {
+      this.busy = false; this.cursor = owned(this.g, this.g.turn)[0];
+      this.toast(this.duo ? `Player ${this.turnSeat.human + 1}: ${this.turnSeat.animal.name}'s turn` : 'Your turn'); this.refresh(); this.autoEnd();
     } else {
-      this.busy = true; this.toast(`${this.animals[1].name}'s turn`); this.refresh();
+      this.busy = true; this.toast(`${this.turnSeat.animal.name}'s turn`); this.refresh();
       this.time.delayedCall(1500, () => this.rivalStep());
     }
   }
@@ -179,7 +196,7 @@ export class ConquestScene extends BaseScene {
     this.time.delayedCall(1300, () => this.startTurn());
   }
   private rivalStep(): void {
-    const d = decide(this.g, this.animals[1], Math.random);
+    const d = decide(this.g, this.turnSeat.animal, Math.random);
     if (d.type === 'end') { this.finishTurn(true); return; }
     this.cursor = d.to; this.selected = d.from; this.refresh();
     this.time.delayedCall(850, () => {
@@ -191,7 +208,7 @@ export class ConquestScene extends BaseScene {
   private battle(from: number, to: number): void {
     this.busy = true; this.refresh();
     if (isWalkover(this.g, to) && !canCallHelper(this.g, to)) {
-      const name = SAVANNA.patches[to].name;
+      const name = this.setup.biome.patches[to].name;
       const result = resolveBattle(this.g, from, to, NO_ANSWER, NO_ANSWER);
       play('good');
       this.toast(`${name} falls without a fight!`, 900);
@@ -199,22 +216,57 @@ export class ConquestScene extends BaseScene {
       this.refresh();
       return;
     }
-    const data: BattleData = { ...this.setup, g: this.g, from, to, done: (r) => this.afterBattle(r) };
+    if (this.seats[this.g.patches[from].owner].human === null && this.seats[this.g.patches[to].owner].human === null) { this.rivalsFight(from, to); return; }
+    const data: BattleData = { ...this.setup, seats: this.seats, g: this.g, from, to, done: (r) => this.afterBattle(r) };
     this.scene.launch('battle', data);
+    this.scene.pause();
+  }
+  /** Two AIs fight off-screen while the player forages for berries. */
+  private rivalsFight(from: number, to: number): void {
+    const { g } = this;
+    for (const [mine, theirs] of [[from, to], [to, from]]) {
+      if (canCallHelper(g, mine) && wantsHelper(g.patches[mine].squad.length, g.patches[theirs].squad.length)) callHelper(g, mine);
+    }
+    const rack = shared.lex.dealRack(Math.random);
+    const [a, d] = [from, to].map((p) => {
+      const seat = this.seats[g.patches[p].owner];
+      return answerBattle(shared.lex, rack, g.patches[p].squad.length, seat.animal, seat.skill, Math.random);
+    });
+    const settle = (helpers: number) => {
+      const attacker = this.animal(g.patches[from].owner).name, defender = this.animal(g.patches[to].owner).name;
+      const result = resolveBattle(g, from, to, a, d);
+      this.toast(helpers ? 'You earned a helper!' : result.winner === 'attacker' ? `${attacker} takes ${this.setup.biome.patches[to].name}` : `${defender} holds on`, 900);
+      this.afterBattle(result);
+    };
+    if (this.foraged) { play('tick'); settle(0); return; }
+    this.foraged = true;
+    const slowest = Math.max(...[a, d].map((x) => (Number.isFinite(x.timeMs) ? x.timeMs : 0)));
+    const data: ForageData = {
+      rivals: [this.seats[g.patches[from].owner], this.seats[g.patches[to].owner]], seat: this.seats[this.me], rack,
+      lengthMs: Math.min(FORAGE_MAX_MS, Math.max(FORAGE_MIN_MS, slowest)),
+      done: (mine) => settle(forage(g, this.me, mine)),
+    };
+    this.scene.launch('forage', data);
     this.scene.pause();
   }
   private afterBattle(_result: BattleResult): void {
     this.refresh();
-    if (this.g.winner !== null) { this.gameOver(); return; }
-    if (this.g.turn === HUMAN) { this.busy = false; this.refresh(); this.autoEnd(); } else this.time.delayedCall(700, () => this.rivalStep());
+    // A solo player who has lost every patch is out, even if rivals are still fighting.
+    if (this.g.winner !== null || (!this.duo && owned(this.g, this.me).length === 0)) { this.gameOver(); return; }
+    if (this.turnSeat.human !== null) { this.busy = false; this.refresh(); this.autoEnd(); } else this.time.delayedCall(700, () => this.rivalStep());
   }
   private gameOver(): void {
-    const won = this.g.winner === HUMAN;
-    play(won ? 'win' : 'lose');
-    const best = this.g.players[HUMAN].bestWord;
-    this.choose(won ? 'The savanna is yours!' : `${this.animals[1].name} rules the savanna`,
-      `${this.g.round} round${this.g.round > 1 ? 's' : ''}  -  ${this.g.players[HUMAN].words} words${best ? `  -  best: ${best.toUpperCase()}` : ''}`,
-      ['Play again', 'Menu'], (i) => (i === 0 ? this.scene.restart(this.setup) : this.scene.start('menu')));
+    this.busy = true;
+    const { winner } = this.g, { stop, biome } = this.setup;
+    const won = winner === this.me;
+    if (stop !== undefined && won) clearStop(stop);
+    play(won || this.duo ? 'win' : 'lose');
+    const shown = this.duo ? winner! : this.me;
+    const best = this.g.players[shown].bestWord;
+    const next = stop !== undefined && won;
+    this.choose(!this.duo && won ? `${biome.name} is yours!` : winner === null ? 'You are out of animals!' : `${this.animal(winner).name} rules ${biome.name}`,
+      `${this.g.round} round${this.g.round > 1 ? 's' : ''}  -  ${this.g.players[shown].words} words${best ? `  -  best: ${best.toUpperCase()}` : ''}`,
+      next ? ['Onward!'] : ['Play again', 'Menu'], (i) => (!next && i === 0 ? this.scene.restart(this.setup) : this.scene.start('menu')));
   }
 
   // ---- drawing ----
@@ -223,50 +275,55 @@ export class ConquestScene extends BaseScene {
     const reach = this.reach();
     this.squads.removeAll(true);
     g.patches.forEach((p, i) => {
-      this.tints[i].setTint(this.animals[p.owner].colour);
+      this.tints[i].setTint(this.animal(p.owner).colour);
       const isCursor = i === this.cursor, isPicked = i === this.selected;
       this.edges[i].setVisible(isCursor || isPicked || reach.includes(i)).setAlpha(1)
         .setTint(isPicked ? C.gold : reach.includes(i) ? (g.patches[i].owner === g.turn ? C.green : C.red) : 0xffffff);
       if (isPicked) this.edges[i].setTint(C.gold);
-      const { x, y } = shared.terrain.centres[i];
+      const { x, y } = this.terrain.centres[i];
       const cx = LEFT + x * SCALE, cy = TOP + y * SCALE;
       const n = p.squad.length, back = Math.floor(n / 2);
       p.squad.forEach((born, k) => {
         const rear = k < back, count = rear ? back : n - back, at = rear ? k : k - back;
-        const img = this.add.image(cx + (at - (count - 1) / 2) * 50, cy + (rear ? -28 : 14), this.animals[born].id).setScale(3).setFlipX(p.owner === 1);
+        const img = this.add.image(cx + (at - (count - 1) / 2) * 50, cy + (rear ? -28 : 14), this.animal(born).id).setScale(3).setFlipX(p.owner % 2 === 1);
         if (p.tired) img.setTint(0x9a8a9a);
         this.squads.add(img);
       });
-      const badge = this.add.rectangle(cx, cy + 58, 52, 38, this.animals[p.owner].dark).setStrokeStyle(4, C.cream);
+      const badge = this.add.rectangle(cx, cy + 58, 52, 38, this.animal(p.owner).dark).setStrokeStyle(4, C.cream);
       this.squads.add([badge, label(this, cx, cy + 56, `${n}`, 28)]);
     });
     this.drawHud();
     const here = g.patches[this.cursor];
-    let tip = `${here.owner === HUMAN ? 'Yours' : `${this.animals[1].name}'s`}, ${here.squad.length} animal${here.squad.length > 1 ? 's' : ''}`;
+    let tip = `${!this.duo && here.owner === this.me ? 'Yours' : `${this.animal(here.owner).name}'s`}, ${here.squad.length} animal${here.squad.length > 1 ? 's' : ''}`;
     if (this.mine) {
-      if (this.selected === null) tip += here.owner !== HUMAN ? '.  Select one of your patches to attack.' : here.tired ? '.  Resting after a move.' : here.squad.length < 2 ? '.  Too few to act.' : '.  Press to select.';
+      if (this.selected === null) tip += here.owner !== this.g.turn ? '.  Select one of your patches to attack.' : here.tired ? '.  Resting after a move.' : here.squad.length < 2 ? '.  Too few to act.' : '.  Press to select.';
       else if (this.cursor === this.selected) tip += '.  Red: attack   Green: move   Back: cancel';
-      else if (reach.includes(this.cursor)) tip += here.owner === HUMAN ? '.  Press to move animals.' : '.  Press to attack!';
+      else if (reach.includes(this.cursor)) tip += here.owner === this.g.turn ? '.  Press to move animals.' : '.  Press to attack!';
     }
-    this.hint.setText(`${SAVANNA.patches[this.cursor].name}:  ${tip}`);
+    this.hint.setText(`${this.setup.biome.patches[this.cursor].name}:  ${tip}`);
   }
 
   private drawHud(): void {
     this.hud.removeAll(true);
-    this.animals.forEach((a, i) => {
-      const p = this.g.players[i], x = i === 0 ? 350 : W - 350, side = i === 0 ? -1 : 1;
-      const active = this.g.turn === i;
-      this.hud.add([
-        panel(this, x, 68, 600, 112, a.dark, active ? C.gold : C.panelLight),
-        this.add.image(x + side * 235, 68, a.id).setScale(5).setFlipX(i === 1),
-        label(this, x - side * 45, 38, `${a.name}   ${owned(this.g, i).length} patches`, 30),
-        this.add.rectangle(x - side * 45 - 150, 88, 300, 26, C.ink).setOrigin(0, 0.5),
-        this.add.rectangle(x - side * 45 - 147, 88, Math.max(1, 294 * (p.berries / BASKET_SIZE)), 20, 0xd8405f).setOrigin(0, 0.5),
-        this.add.image(x - side * 45 - 178, 88, 'berry').setScale(4),
-        label(this, x - side * 45 + 190, 88, `+${p.helpers}`, 32, p.helpers ? C.gold : 0xb9a3b5),
+    const small = this.seats.length > 2;
+    const at = small ? [225, 645, 1275, 1695] : [350, W - 350];
+    const w = small ? 400 : 600, bar = small ? 170 : 300;
+    this.seats.forEach(({ animal: a, human }, i) => {
+      const p = this.g.players[i], x = at[i], count = owned(this.g, i).length;
+      const side = small || i === 0 ? -1 : 1, mid = x - side * (small ? 50 : 45), start = mid - bar / 2;
+      const who = this.duo ? `P${human! + 1} ${a.name}` : human !== null ? `${a.name} (you)` : a.name;
+      const card = this.add.container(0, 0, [
+        panel(this, x, 68, w, 112, a.dark, this.g.turn === i ? C.gold : C.panelLight),
+        this.add.image(x + side * (w / 2 - 60), 68, a.id).setScale(small ? 4.5 : 5).setFlipX(side === 1),
+        label(this, mid, 38, small ? `${who}  ${count}` : `${who}   ${count} patches`, small ? 26 : 30),
+        this.add.rectangle(start, 88, bar, 26, C.ink).setOrigin(0, 0.5),
+        this.add.rectangle(start + 3, 88, Math.max(1, (bar - 6) * (p.berries / BASKET_SIZE)), 20, 0xd8405f).setOrigin(0, 0.5),
+        this.add.image(start - 26, 88, 'berry').setScale(small ? 3 : 4),
+        label(this, mid + bar / 2 + 36, 88, `+${p.helpers}`, 32, p.helpers ? C.gold : 0xb9a3b5),
       ]);
+      this.hud.add(card.setAlpha(count ? 1 : 0.4));
     });
     const bonus = stampedeAnimals(this.g);
-    this.hud.add([label(this, W / 2, 48, `Round ${this.g.round}`, 40, C.gold), label(this, W / 2, 96, bonus ? `Stampede +${bonus}` : SAVANNA.name, 28, bonus ? C.red : C.cream)]);
+    this.hud.add([label(this, W / 2, 48, `Round ${this.g.round}`, 40, C.gold), label(this, W / 2, 96, bonus ? `Stampede +${bonus}` : this.setup.biome.name, 28, bonus ? C.red : C.cream)]);
   }
 }

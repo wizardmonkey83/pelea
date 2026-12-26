@@ -1,7 +1,11 @@
 import { makeRng } from './rng.ts';
 
 export interface PatchSeed { name: string; x: number; y: number }
-export interface Biome { name: string; seed: number; patches: PatchSeed[]; water: { x: number; y: number; r: number } }
+export type Twist = 'heat' | 'freeze' | 'long' | 'storm';
+export interface Biome {
+  id: 'savanna' | 'tundra' | 'jungle' | 'desert'; name: string; twist: Twist; twistName: string; twistText: string;
+  seed: number; patches: PatchSeed[]; water: { x: number; y: number; r: number };
+}
 export interface Terrain {
   width: number; height: number;
   /** Per pixel: patch index, or LAND_NONE outside the map, or WATER. */
@@ -14,22 +18,84 @@ export const WATER = -2;
 export const MAP_W = 352;
 export const MAP_H = 164;
 
+// Every biome has 12 patches, so two, three or four players can share it evenly.
 export const SAVANNA: Biome = {
-  name: 'Goldgrass Savanna', seed: 71,
-  water: { x: 186, y: 82, r: 19 },
+  id: 'savanna', name: 'Goldgrass Savanna', twist: 'heat', twistName: 'Heatwave', twistText: 'Words using the burning letter score double.',
+  seed: 71, water: { x: 186, y: 84, r: 17 },
   patches: [
-    { name: 'Dustwing Flats', x: 52, y: 42 },
-    { name: 'Thorn Hollow', x: 122, y: 32 },
-    { name: 'Kopje Crown', x: 196, y: 30 },
-    { name: 'Longshade', x: 284, y: 38 },
-    { name: 'Emberfield', x: 58, y: 110 },
-    { name: 'Reedbank', x: 132, y: 88 },
-    { name: 'Mudprint Bend', x: 238, y: 88 },
-    { name: 'Whistling Ridge', x: 306, y: 98 },
-    { name: 'Termite Towers', x: 150, y: 136 },
-    { name: 'Baobab Rest', x: 236, y: 138 },
+    { name: 'Dustwing Flats', x: 44, y: 46 },
+    { name: 'Thorn Hollow', x: 108, y: 32 },
+    { name: 'Kopje Crown', x: 178, y: 29 },
+    { name: 'Longshade', x: 246, y: 32 },
+    { name: 'Sunset Ledge', x: 310, y: 52 },
+    { name: 'Emberfield', x: 50, y: 102 },
+    { name: 'Reedbank', x: 122, y: 82 },
+    { name: 'Mudprint Bend', x: 246, y: 84 },
+    { name: 'Whistling Ridge', x: 308, y: 108 },
+    { name: 'Termite Towers', x: 108, y: 136 },
+    { name: 'Hyena Steps', x: 178, y: 134 },
+    { name: 'Baobab Rest', x: 246, y: 136 },
   ],
 };
+
+export const TUNDRA: Biome = {
+  id: 'tundra', name: 'Hushwind Tundra', twist: 'freeze', twistName: 'Deep Freeze', twistText: 'One letter is always frozen solid.',
+  seed: 212, water: { x: 132, y: 80, r: 17 },
+  patches: [
+    { name: 'Palefall', x: 50, y: 40 },
+    { name: 'Icicle Row', x: 122, y: 30 },
+    { name: 'Drift Harbour', x: 196, y: 32 },
+    { name: 'Snowblind Pass', x: 264, y: 32 },
+    { name: 'Cold Lantern', x: 314, y: 70 },
+    { name: 'Huddle Rock', x: 56, y: 96 },
+    { name: 'Mitten Bay', x: 194, y: 82 },
+    { name: 'Bluecrack', x: 256, y: 86 },
+    { name: 'Sleet Shelf', x: 62, y: 138 },
+    { name: 'Slippery Quay', x: 130, y: 132 },
+    { name: 'Aurora Steps', x: 206, y: 136 },
+    { name: 'Whitewhisker', x: 284, y: 132 },
+  ],
+};
+
+export const JUNGLE: Biome = {
+  id: 'jungle', name: 'Tanglewild Jungle', twist: 'long', twistName: 'Overgrowth', twistText: 'Words of five letters or more score double.',
+  seed: 355, water: { x: 226, y: 78, r: 17 },
+  patches: [
+    { name: 'Mosswater', x: 46, y: 52 },
+    { name: 'Vine Gate', x: 106, y: 30 },
+    { name: 'Parrot Loft', x: 172, y: 32 },
+    { name: 'Steamroot', x: 242, y: 28 },
+    { name: 'Orchid Drop', x: 308, y: 42 },
+    { name: 'Humming Dell', x: 94, y: 86 },
+    { name: 'Fern Maze', x: 162, y: 84 },
+    { name: 'Beetle Court', x: 290, y: 92 },
+    { name: 'Puddle Trail', x: 56, y: 130 },
+    { name: 'Canopy Fall', x: 126, y: 138 },
+    { name: 'Drumwood', x: 198, y: 134 },
+    { name: 'Firefly Bank', x: 270, y: 138 },
+  ],
+};
+
+export const DESERT: Biome = {
+  id: 'desert', name: 'Emberdune Desert', twist: 'storm', twistName: 'Sandstorm', twistText: 'The wind keeps shuffling your letters.',
+  seed: 498, water: { x: 172, y: 78, r: 15 },
+  patches: [
+    { name: 'Scorpion Gap', x: 48, y: 38 },
+    { name: 'Mirage Flat', x: 118, y: 34 },
+    { name: 'Old Caravan', x: 188, y: 30 },
+    { name: 'Saltpan', x: 254, y: 40 },
+    { name: 'Red Needle', x: 314, y: 48 },
+    { name: 'Cactus Yard', x: 44, y: 92 },
+    { name: 'Dry Well', x: 108, y: 86 },
+    { name: 'Lizard Slab', x: 236, y: 88 },
+    { name: 'Glass Dunes', x: 306, y: 104 },
+    { name: 'Bone Orchard', x: 84, y: 136 },
+    { name: 'Echo Arch', x: 160, y: 132 },
+    { name: 'Nightcool', x: 240, y: 138 },
+  ],
+};
+
+export const BIOMES: Biome[] = [SAVANNA, TUNDRA, JUNGLE, DESERT];
 
 /** Smooth value noise in -1..1. */
 function makeNoise(seed: number, cell: number) {

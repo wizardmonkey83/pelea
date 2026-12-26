@@ -5,7 +5,8 @@ export const MAX_SQUAD = 8;
 export const BASKET_SIZE = 60;
 export const CAPTURE_BERRIES = 6;
 export const MAX_STRIKES = 3;
-export const LATE_START_ANIMALS = 3;
+/** Extra animals per place in the turn order. */
+export const lateStart = (playerCount: number): number => [0, 0, 4, 1, 0.3][playerCount];
 
 /** A squad is a list of animals, each stored as the player it was born to; recruits keep their old look. */
 export interface Patch { owner: number; squad: number[]; tired: boolean }
@@ -26,19 +27,18 @@ export const NO_ANSWER: Answer = { word: '', score: 0, timeMs: Infinity, solvedA
 
 export function newConquest(neighbours: number[][], playerCount: number, rng: Rng): Conquest {
   const n = neighbours.length;
-  const each = Math.floor(n / playerCount);
   // Everyone gets the same set of squad sizes, shuffled onto different ground.
   const sizes = Array.from({ length: Math.ceil(n / playerCount) }, (_, i) => 2 + (i % 3));
   const patches: Patch[] = neighbours.map(() => ({ owner: 0, squad: [], tired: false }));
   shuffle(patches.map((_, i) => i), rng).forEach((patch, i) => {
     const owner = i % playerCount;
-    const size = sizes[Math.floor(i / playerCount) % Math.max(each, 1)];
+    const size = sizes[Math.floor(i / playerCount)];
     patches[patch] = { owner, squad: new Array(size).fill(owner), tired: false };
   });
   // Going later is harder, so later players start with a few extra animals on their smallest patches.
   for (let p = 1; p < playerCount; p++) {
     const mine = patches.filter((x) => x.owner === p).sort((a, b) => a.squad.length - b.squad.length);
-    for (let i = 0; i < p * LATE_START_ANIMALS; i++) mine[i % mine.length].squad.push(p);
+    for (let i = 0; i < p * lateStart(playerCount); i++) mine[i % mine.length].squad.push(p);
   }
   return {
     patches, neighbours, turn: 0, round: 1, stampede: null, winner: null,
@@ -102,6 +102,9 @@ function reward(player: Player, answer: Answer, extra: number): number {
   player.helpers += earned;
   return earned;
 }
+
+/** A word made while other animals fight: it earns berries like any other. Returns helpers earned. */
+export const forage = (g: Conquest, player: number, answer: Answer): number => reward(g.players[player], answer, 0);
 
 export function resolveBattle(g: Conquest, from: number, to: number, a: Answer, d: Answer): BattleResult {
   if (!targets(g, from).includes(to)) throw new Error('Illegal attack');
