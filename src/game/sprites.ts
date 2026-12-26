@@ -3,9 +3,9 @@ import { ANIMALS } from '../core/animals.ts';
 import { LAND_NONE, WATER, type Biome, type Terrain } from '../core/map.ts';
 import { makeRng } from '../core/rng.ts';
 
-type Palette = Record<string, string>;
+export type Palette = Record<string, string>;
 /** `lid` replaces eye whites ('w') above row `eyes` when blinking. */
-interface Art { rows: string[]; palette: Palette; lid?: string; eyes?: number }
+export interface Art { rows: string[]; palette: Palette; lid?: string; eyes?: number }
 
 const LION: Art = {
   lid: '#f2b23e',
@@ -121,7 +121,7 @@ const CACTUS: Art = {
 const BONES: Art = { palette: { a: '#fff6e2', b: '#c9ae8c' }, rows: ['.a.a.a.aa.', 'a.a.a.aaaa', 'aaaaaaabaa', 'b.b.b.baab'] };
 const SPIRE: Art = { palette: { a: '#c0603a', b: '#e38b52', c: '#8a3f30' }, rows: ['...ba...', '..bbac..', '..baac..', '...ac...', '..baac..', '.bbaaac.', 'bbaaaacc'] };
 
-interface Look { ground: [number, number, number]; cliff: [string, string, string]; seam: string; shore: string; water: string; ripple: string; scenery: Art[] }
+export interface Look { ground: [number, number, number]; cliff: [string, string, string]; seam: string; shore: string; water: string; ripple: string; scenery: Art[] }
 const ACACIA: Art = {
   palette: { a: '#6f8a3a', A: '#4d6b34', b: '#8fa648', t: '#5b3b2a' },
   rows: [
@@ -142,7 +142,7 @@ const BERRY: Art = {
   rows: ['...gg...', '..g.g...', '.rr..rr.', 'rwrrrwrr', 'rrrRrrrR', '.rR..rR.'],
 };
 
-function draw(ctx: CanvasRenderingContext2D, art: Art, ox: number, oy: number, shut = false): void {
+export function draw(ctx: CanvasRenderingContext2D, art: Art, ox: number, oy: number, shut = false): void {
   art.rows.forEach((row, y) => [...row].forEach((c, x) => {
     if (c === '.') return;
     // Blinking swaps the eye whites for fur and keeps the lower lid.
@@ -176,7 +176,7 @@ export function makeSprites(scene: Phaser.Scene): void {
   addCard(scene, 'slot', '#3b2d42', '#4d3c55', '#2a2032');
 }
 
-const LOOKS: Record<Biome['id'], Look> = {
+export const LOOKS: Record<Biome['id'], Look> = {
   savanna: { ground: [226, 182, 96], cliff: ['#8a4a30', '#6e3829', '#5a2d28'], seam: '#7d4f33', shore: '#c9955a', water: '#3f97ad', ripple: '#8fd3d6', scenery: [ACACIA, ACACIA, ROCK, MOUND] },
   tundra: { ground: [226, 236, 244], cliff: ['#8fb4d0', '#6f94b8', '#58799f'], seam: '#6f8bab', shore: '#ffffff', water: '#6fb9dc', ripple: '#c8ecf8', scenery: [PINE, PINE, ICE, DRIFT] },
   jungle: { ground: [128, 176, 92], cliff: ['#5d4a34', '#4a3a2e', '#3a2f2a'], seam: '#3d6340', shore: '#b59a62', water: '#2f8a86', ripple: '#7fd0b4', scenery: [PALM, PALM, FERN, BLOOM] },

@@ -1,12 +1,13 @@
 import type Phaser from 'phaser';
 import { Duel, ROPE, ROUNDS_TO_WIN, type ClaimResult, type DuelMode } from '../core/duel.ts';
+import { addBackdrop } from './backdrop.ts';
 import { BaseScene, type Action } from './base-scene.ts';
 import { Hand } from './hand.ts';
 import { controlsFor, keyMove, padMove, type Move } from './player-input.ts';
 import { clearStop } from './save.ts';
 import { play } from './sfx.ts';
 import { isDuo, shared, type MatchSetup } from './state.ts';
-import { C, H, W, button, hex, label } from './theme.ts';
+import { C, H, W, button, hex, label, panel } from './theme.ts';
 
 const LOCK_MS = 900;
 const X = [W / 4, (W * 3) / 4];
@@ -31,6 +32,7 @@ export class DuelScene extends BaseScene {
   private clock!: Phaser.GameObjects.Text;
   private totals: Phaser.GameObjects.Text[] = [];
   private lists: Phaser.GameObjects.Text[] = [];
+  private boards: Phaser.GameObjects.Rectangle[] = [];
   private notes: Phaser.GameObjects.Text[] = [];
   private legends: Phaser.GameObjects.Text[] = [];
   private flag: Phaser.GameObjects.Container | null = null;
@@ -42,18 +44,21 @@ export class DuelScene extends BaseScene {
     this.setupInput();
     const { seats, mode, biome } = this.setup;
     this.duo = isDuo(seats);
-    this.hands = []; this.totals = []; this.lists = []; this.notes = []; this.legends = []; this.flag = null; this.playing = false; this.lastBeep = 0;
+    this.hands = []; this.totals = []; this.lists = []; this.boards = []; this.notes = []; this.legends = []; this.flag = null; this.playing = false; this.lastBeep = 0;
     this.duel = new Duel(shared.lex, mode, Math.random, biome.twist);
+    addBackdrop(this, biome);
     seats.forEach(({ animal }, i) => {
-      this.add.rectangle(X[i], H / 2, W / 2, H, animal.dark);
+      panel(this, X[i], 126, 880, 212, animal.dark, animal.colour);
+      // Claimed words sit on a see-through board so the landscape still shows.
+      this.boards.push(this.add.rectangle(X[i], 244, 620, 10, C.ink, 0.6).setOrigin(0.5, 0).setVisible(false));
       this.add.image(X[i] + (i ? 330 : -330), 130, animal.id).setScale(8).setFlipX(i === 1);
       label(this, X[i], 80, this.duo ? `Player ${i + 1}: ${animal.name}` : i ? animal.name : `${animal.name} (you)`, 38);
       this.totals.push(label(this, X[i], 156, '0', 88, C.gold));
-      this.notes.push(label(this, X[i], 690, '', 32, C.gold));
-      this.lists.push(label(this, X[i], 250, '', 30).setOrigin(0.5, 0).setLineSpacing(4));
-      this.legends.push(label(this, X[i], 985, '', 24));
+      this.notes.push(label(this, X[i], 690, '', 32, C.gold).setStroke(hex(C.ink), 8));
+      this.lists.push(label(this, X[i], 262, '', 30).setOrigin(0.5, 0).setLineSpacing(4));
+      this.legends.push(label(this, X[i], 985, '', 24).setStroke(hex(C.ink), 6));
     });
-    this.add.rectangle(W / 2, H / 2, 10, H, C.gold);
+    this.add.rectangle(W / 2, 850, 6, 420, C.gold, 0.6);
     this.add.rectangle(W / 2, 96, 170, 120, C.night).setStrokeStyle(8, C.gold);
     this.clock = label(this, W / 2, 94, '', 78);
     const goal = {
@@ -107,6 +112,7 @@ export class DuelScene extends BaseScene {
 
   private drawRope(): void {
     const g = this.add.graphics().setDepth(5);
+    g.fillStyle(C.ink); g.fillRect(W / 2 - ROPE_HALF - 13, ROPE_Y - 31, 18, 62); g.fillRect(W / 2 + ROPE_HALF - 5, ROPE_Y - 31, 18, 62); g.fillRect(W / 2 - ROPE_HALF, ROPE_Y - 12, ROPE_HALF * 2, 24);
     for (let x = -ROPE_HALF; x < ROPE_HALF; x += 24) { g.fillStyle((x / 24) % 2 ? 0xc79a5b : 0xe8c07a); g.fillRect(W / 2 + x, ROPE_Y - 7, 24, 14); }
     g.fillStyle(C.red); g.fillRect(W / 2 - ROPE_HALF - 8, ROPE_Y - 26, 8, 52); g.fillRect(W / 2 + ROPE_HALF, ROPE_Y - 26, 8, 52);
     this.flag = this.add.container(W / 2, ROPE_Y, [
@@ -186,6 +192,7 @@ export class DuelScene extends BaseScene {
       const rows: string[] = [];
       for (let i = 0; i < words.length; i += 2) rows.push(words.slice(i, i + 2).join('     '));
       this.lists[p].setText(rows.join('\n'));
+      this.boards[p].setVisible(rows.length > 0).setSize(620, this.lists[p].height + 32);
     });
     if (this.flag) {
       // The winner drags the pair toward their own side.

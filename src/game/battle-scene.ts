@@ -4,12 +4,13 @@ import {
   MAX_STRIKES, NO_ANSWER, callHelper, canCallHelper, isWalkover, resolveBattle, type Answer, type BattleResult, type Conquest,
 } from '../core/conquest.ts';
 import { RACK_SIZE, scoreWord } from '../core/words.ts';
+import { addBackdrop } from './backdrop.ts';
 import { BaseScene, type Action } from './base-scene.ts';
 import { Hand } from './hand.ts';
 import { controlsFor, keyMove, padMove, type Move } from './player-input.ts';
 import { play } from './sfx.ts';
 import { shared, type MatchSetup, type Seat } from './state.ts';
-import { C, H, W, button, label, panel } from './theme.ts';
+import { C, H, W, button, hex, label, panel } from './theme.ts';
 
 const BATTLE_MS = 45_000;
 const LOCK_MS = 2000;
@@ -54,16 +55,18 @@ export class BattleScene extends BaseScene {
     // Player 1 sits on the left in two-player games; otherwise the only person does.
     const left = this.duo ? (seatOf(from).human === 0 ? from : to) : seatOf(from).human !== null ? from : to;
 
-    this.add.rectangle(W / 2, H / 2, W, H, C.night).setInteractive();
+    this.add.zone(W / 2, H / 2, W, H).setInteractive();
+    addBackdrop(this, biome);
+    panel(this, W / 2, 44, 860, 76, C.panel, C.gold);
+    this.add.rectangle(W / 2, 108, W - 204, 40, C.ink);
     this.sides = [left, left === from ? to : from].map((patch, i) => {
       const seat = seatOf(patch);
-      this.add.rectangle(X[i], 380, W / 2, 470, seat.animal.dark);
+      panel(this, X[i], 186, 560, 68, seat.animal.dark, seat.animal.colour);
       const who = this.duo ? `P${i + 1} ${seat.animal.name}` : i === 0 ? `${seat.animal.name} (you)` : seat.animal.name;
       label(this, X[i], 184, `${who} ${patch === from ? 'attacks' : 'defends'}`, 34);
-      return { patch, seat, answer: NO_ANSWER, done: false, strikes: 0, hand: null, status: label(this, this.duo || i ? X[i] : W / 2, 676, '', 34), cards: [] };
+      return { patch, seat, answer: NO_ANSWER, done: false, strikes: 0, hand: null, status: label(this, this.duo || i ? X[i] : W / 2, 676, '', 34).setStroke(hex(C.ink), 8), cards: [] };
     });
-    if (!this.duo) this.sides[1].status.setPosition(X[1], 250);
-    this.add.rectangle(W / 2, 380, 10, 470, C.gold);
+    if (!this.duo) this.sides[1].status.setPosition(X[1], 252);
     label(this, W / 2, 44, `Battle for ${biome.patches[to].name}`, 48, C.gold);
     this.bar = this.add.rectangle(110, 108, W - 220, 24, C.gold).setOrigin(0, 0.5);
     this.crowd = this.add.container(0, 0);
@@ -100,6 +103,7 @@ export class BattleScene extends BaseScene {
       const { squad } = this.d.g.patches[s.patch];
       squad.forEach((born, i) => {
         const x = X[side] + (i - (squad.length - 1) / 2) * STEP;
+        this.crowd.add(this.add.rectangle(x, 527, 78, 12, C.ink, 0.3));
         const img = this.add.image(x, 490, this.d.seats[born].animal.id).setScale(4.5).setFlipX(side === 1);
         this.tweens.add({ targets: img, y: 482, duration: 380, yoyo: true, repeat: -1, delay: i * 70, ease: 'Stepped', easeParams: [2] });
         this.crowd.add(img);
@@ -131,7 +135,7 @@ export class BattleScene extends BaseScene {
       s.hand.placeWord(X[i]);
       s.hand.enabled = true;
       s.status.setText(`Use up to ${limit} letters`);
-      this.tools.add(label(this, this.duo ? X[i] : W / 2, 920, controlsFor(i, this.duo), 26, 0xb9a3b5));
+      this.tools.add(label(this, this.duo ? X[i] : W / 2, 920, controlsFor(i, this.duo), 26).setStroke(hex(C.ink), 6));
     });
     if (this.duo) { this.tools.add(this.add.rectangle(W / 2, 850, 6, 420, C.panelLight)); return; }
     this.tools.add([
@@ -245,8 +249,8 @@ export class BattleScene extends BaseScene {
         parts.forEach((p) => { p.setAlpha(0); this.tweens.add({ targets: p, alpha: 1, duration: 60, delay: 90 * k }); });
       });
       if (walkover) return;
-      if (!word) label(this, X[i], 330, 'no word', 48, 0xb9a3b5);
-      label(this, X[i], 480, `${score} points`, 58, winner === i ? C.gold : 0xb9a3b5);
+      if (!word) label(this, X[i], 330, 'no word', 48).setStroke(hex(C.ink), 10);
+      label(this, X[i], 480, `${score} points`, 58, winner === i ? C.gold : C.cream).setStroke(hex(C.ink), 12);
     });
 
     const you = (i: number) => (!this.duo && i === 0);
