@@ -4,7 +4,7 @@ An original word-strategy game: wild words, fierce animals. Spell better words t
 
 ## Install on Bazzite (or other Linux) with Heroic
 
-    git clone -b feat/linux-app https://github.com/wizardmonkey83/pelea.git
+    git clone https://github.com/wizardmonkey83/pelea.git
     cd pelea
     ./install-linux.sh
 
