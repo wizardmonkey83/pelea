@@ -1,11 +1,14 @@
 import type Phaser from 'phaser';
-import { LAND_NONE, WATER, type Terrain } from '../core/map.ts';
+import { ANIMALS } from '../core/animals.ts';
+import { LAND_NONE, WATER, type Biome, type Terrain } from '../core/map.ts';
 import { makeRng } from '../core/rng.ts';
 
-type Palette = Record<string, string>;
-interface Art { rows: string[]; palette: Palette }
+export type Palette = Record<string, string>;
+/** `lid` replaces eye whites ('w') above row `eyes` when blinking. */
+export interface Art { rows: string[]; palette: Palette; lid?: string; eyes?: number }
 
 const LION: Art = {
+  lid: '#f2b23e',
   palette: {
     m: '#7a2f22', M: '#b04a26', y: '#f2b23e', Y: '#ffe0a0', s: '#cf8a2a', w: '#fff8e8', k: '#2a1a22', n: '#5a2230', t: '#7a2f22',
   },
@@ -30,6 +33,7 @@ const LION: Art = {
 };
 
 const CROC: Art = {
+  lid: '#4fb870',
   palette: {
     g: '#4fb870', G: '#2f8054', d: '#1f5a45', l: '#c9e39a', w: '#fffbe0', k: '#16252b', r: '#d9596a',
   },
@@ -53,6 +57,71 @@ const CROC: Art = {
   ],
 };
 
+const PENGUIN: Art = {
+  lid: '#e4eef7',
+  palette: { k: '#23365e', K: '#3a568c', W: '#f4f8ff', w: '#ffffff', p: '#141a2e', o: '#f59b36', s: '#c9d8ea' },
+  rows: [
+    '.......kkkkkk.......', '.....kkKKkkkkkk.....', '....kkKkkkkkkkkk....', '....kWWWkkkkWWWk....',
+    '....kWwpWkkWwpWk....', '....kWppWooWppWk....', '....kWWWooooWWWk....', '....kkWWWooWWWkk....',
+    '...kkkWWWWWWWWkkk...', '..kKkWWWWWWWWWWkkk..', '..kk.WWWWWWWWWW.kk..', '..k..WWWWWWWWWs..k..',
+    '.....WWWWWWWWss.....', '.....kWWWWWWssk.....', '.....kkWWWWsskk.....', '.....ooo....ooo.....',
+  ],
+};
+const BEAR: Art = {
+  lid: '#e6eff8',
+  palette: { b: '#e6eff8', B: '#e9a9b4', s: '#aebfd4', w: '#ffffff', p: '#1c2438', n: '#27304a', m: '#f8fbff', r: '#d8495c', R: '#a02f48', k: '#27304a' },
+  rows: [
+    '..bbb........bbb....', '..bBBbbbbbbbbBBb....', '..bBbbbbbbbbbbBb....', '...bbbbbbbbbbbb.....',
+    '..bbbbbbbbbbbbbb....', '..bbwpbbbbbbwpbb....', '..bbppbbbbbbppbb....', '..bbbbmnnnnmbbbb....',
+    '..bbbmmmnnmmmbbb....', '...bbmmkkkkmmbb.....', '...rrrrrrrrrrrr.....', '..bbRRRRRRRrrRbbbb..',
+    '..bbbbbbbbbrrbbbbbb.', '..bbbbbbbbbrRbbbbbb.', '..bbbb.bbbb.bbbbbs..', '..sss..ssss..ssss...',
+  ],
+};
+const TOUCAN: Art = {
+  lid: '#ffd84f', eyes: 5,
+  palette: { k: '#2b2342', K: '#4b3a75', y: '#ffd84f', w: '#ffffff', p: '#1a1428', o: '#ff8b2e', O: '#d95a2a', t: '#2f9fb0', r: '#d8405f', f: '#7a6aa8' },
+  rows: [
+    '......kkkkk.........', '.....kkkkkkk........', '....kkkkyyyyyooooo..', '....kkkyywpyyoooooo.',
+    '....kkyyyppyyooooott', '....kkyyyyyyyOOOOOtt', '....kkyyyyyyOOOOO.t.', '....kkkyyyyyy.......',
+    '...kkkkkyyykk.......', '..kkKKkkkkkkk.......', '..kKKKKkkkkkk.......', '.kkkKKKKkkkkk.......',
+    '.kkkkKKKkkkk........', 'kkk..kkkrrr.........', 'kk....rrrr..........', '......ff.ff.........',
+  ],
+};
+const FENNEC: Art = {
+  lid: '#f4c987', eyes: 9,
+  palette: { f: '#f4c987', i: '#e78f8f', c: '#fff3dc', w: '#ffffff', p: '#2b1b26', n: '#3a2230', s: '#cf9a5c', t: '#6b3f35' },
+  rows: [
+    '.ff............ff...', '.fif..........fif...', '.fiif........fiif...', '.fiiif......fiiif...',
+    '..fiiff.ff.ffiif....', '...fffffffffffff....', '...ffffffffffff.....', '...ffwpffffwpff.....',
+    '...ffppffffppff.....', '...ccfffnnfffcc.....', '....cccncccncc......', '.....ccccccc....tt..',
+    '.....fffcccfff.tft..', '.....ffcccfffffff...', '.....ff.ffff.ffs....', '.....cc..cc..cc.....',
+  ],
+};
+const CAST = { lion: LION, croc: CROC, penguin: PENGUIN, bear: BEAR, toucan: TOUCAN, fennec: FENNEC };
+
+const PINE: Art = {
+  palette: { a: '#3f7068', b: '#f7fbff', c: '#2d524f', t: '#5b4038' },
+  rows: ['.....b.....', '....bab....', '....aac....', '...bbaac...', '..baaaacc..', '...baaac...', '..bbaaacc..', '.baaaaaacc.', '.....t.....', '.....t.....'],
+};
+const ICE: Art = {
+  palette: { a: '#8ccbe6', b: '#dcf5ff', c: '#5a9cc4' },
+  rows: ['...bb....', '..bbaa...', '..baaac..', '.bbaaac.b', '.baaaccba', 'baaaccbac'],
+};
+const DRIFT: Art = { palette: { a: '#ffffff', b: '#bccfe2' }, rows: ['...aaaa....', '.aaaaaaaa..', 'aaaaaaaaaab', '.bbbbbbbbb.'] };
+const PALM: Art = {
+  palette: { a: '#2f8f4e', b: '#58bb5d', c: '#1f6641', t: '#6b4630' },
+  rows: ['..bb...bbb...', '.baabbbaaab..', 'baaaaabaaaab.', 'ac.caatac.cab', 'c..catacc..c.', '.....t.......', '.....tt......', '......t......', '......t......', '.....ttt.....'],
+};
+const FERN: Art = { palette: { a: '#57b35a', b: '#2c7a47' }, rows: ['a...a...a', '.a.aaa.a.', 'aaabababa', '.babbbab.', '..bbbbb..'] };
+const BLOOM: Art = { palette: { a: '#ff7fa8', b: '#ffd84f', c: '#2c7a47' }, rows: ['.aa.aa.', 'aaabaaa', '.abbba.', 'aaabaaa', '.aacaa.', '..ccc..'] };
+const CACTUS: Art = {
+  palette: { a: '#4c9a5b', b: '#79c06b', c: '#2f6e4a', p: '#ff7fa8' },
+  rows: ['...pp....', '...bac...', 'ba.bac...', 'ba.bac.ba', 'bacbac.ba', '.aabacbac', '...bacaa.', '...bac...', '...bac...', '...bac...'],
+};
+const BONES: Art = { palette: { a: '#fff6e2', b: '#c9ae8c' }, rows: ['.a.a.a.aa.', 'a.a.a.aaaa', 'aaaaaaabaa', 'b.b.b.baab'] };
+const SPIRE: Art = { palette: { a: '#c0603a', b: '#e38b52', c: '#8a3f30' }, rows: ['...ba...', '..bbac..', '..baac..', '...ac...', '..baac..', '.bbaaac.', 'bbaaaacc'] };
+
+export interface Look { ground: [number, number, number]; cliff: [string, string, string]; seam: string; shore: string; water: string; ripple: string; scenery: Art[] }
 const ACACIA: Art = {
   palette: { a: '#6f8a3a', A: '#4d6b34', b: '#8fa648', t: '#5b3b2a' },
   rows: [
@@ -73,12 +142,12 @@ const BERRY: Art = {
   rows: ['...gg...', '..g.g...', '.rr..rr.', 'rwrrrwrr', 'rrrRrrrR', '.rR..rR.'],
 };
 
-function draw(ctx: CanvasRenderingContext2D, art: Art, ox: number, oy: number, shut = false): void {
+export function draw(ctx: CanvasRenderingContext2D, art: Art, ox: number, oy: number, shut = false): void {
   art.rows.forEach((row, y) => [...row].forEach((c, x) => {
     if (c === '.') return;
     // Blinking swaps the eye whites for fur and keeps the lower lid.
-    const eye = shut && c === 'w' && y < 7;
-    ctx.fillStyle = eye ? (art.palette.y ?? art.palette.g) : art.palette[c];
+    const eye = shut && c === 'w' && y < (art.eyes ?? 7);
+    ctx.fillStyle = eye && art.lid ? art.lid : art.palette[c];
     ctx.fillRect(ox + x, oy + y, 1, 1);
   }));
 }
@@ -99,8 +168,7 @@ function addCard(scene: Phaser.Scene, key: string, face: string, light: string, 
 }
 
 export function makeSprites(scene: Phaser.Scene): void {
-  addArt(scene, 'lion', LION); addArt(scene, 'lion-shut', LION, true);
-  addArt(scene, 'croc', CROC); addArt(scene, 'croc-shut', CROC, true);
+  for (const { id } of ANIMALS) { addArt(scene, id, CAST[id]); addArt(scene, `${id}-shut`, CAST[id], true); }
   addArt(scene, 'berry', BERRY);
   addCard(scene, 'card', '#fff1cf', '#ffffff', '#c79a5b');
   addCard(scene, 'card-used', '#6b5560', '#7d6672', '#4a3a48');
@@ -108,15 +176,25 @@ export function makeSprites(scene: Phaser.Scene): void {
   addCard(scene, 'slot', '#3b2d42', '#4d3c55', '#2a2032');
 }
 
-const mix = (a: number[], k: number) => `rgb(${a.map((v) => Math.round(v * k)).join(',')})`;
+export const LOOKS: Record<Biome['id'], Look> = {
+  savanna: { ground: [226, 182, 96], cliff: ['#8a4a30', '#6e3829', '#5a2d28'], seam: '#7d4f33', shore: '#c9955a', water: '#3f97ad', ripple: '#8fd3d6', scenery: [ACACIA, ACACIA, ROCK, MOUND] },
+  tundra: { ground: [226, 236, 244], cliff: ['#8fb4d0', '#6f94b8', '#58799f'], seam: '#6f8bab', shore: '#ffffff', water: '#6fb9dc', ripple: '#c8ecf8', scenery: [PINE, PINE, ICE, DRIFT] },
+  jungle: { ground: [128, 176, 92], cliff: ['#5d4a34', '#4a3a2e', '#3a2f2a'], seam: '#3d6340', shore: '#b59a62', water: '#2f8a86', ripple: '#7fd0b4', scenery: [PALM, PALM, FERN, BLOOM] },
+  desert: { ground: [238, 176, 112], cliff: ['#b3563c', '#94432f', '#7a3630'], seam: '#a3593c', shore: '#7fae5a', water: '#35a7b8', ripple: '#a6e6e0', scenery: [CACTUS, CACTUS, BONES, SPIRE] },
+};
+const RIM = [[-1, 0], [1, 0], [0, -1], [0, 1], [-2, 0], [2, 0], [0, -2], [0, 2]];
 
-/** Paints the savanna at one canvas pixel per map cell, plus a tintable mask and outline for each patch. */
-export function makeTerrain(scene: Phaser.Scene, t: Terrain): void {
+const mix = (a: number[], k: number) => `rgb(${a.map((v) => Math.min(255, Math.round(v * k))).join(',')})`;
+
+/** Paints a biome at one canvas pixel per map cell, plus a tintable mask and outline for each patch. */
+export function makeTerrain(scene: Phaser.Scene, biome: Biome, t: Terrain): void {
+  const look = LOOKS[biome.id];
+  if (scene.textures.exists(`terrain-${biome.id}`)) return;
   const { width: w, height: h, cells } = t;
   const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? LAND_NONE : cells[y * w + x]);
-  const rng = makeRng(404);
+  const rng = makeRng(biome.seed + 333);
   const cliff = 6;
-  const base = scene.textures.createCanvas('terrain', w, h + cliff)!;
+  const base = scene.textures.createCanvas(`terrain-${biome.id}`, w, h + cliff)!;
   const c = base.context;
   for (let y = 0; y < h + cliff; y++) {
     for (let x = 0; x < w; x++) {
@@ -124,22 +202,22 @@ export function makeTerrain(scene: Phaser.Scene, t: Terrain): void {
       if (cell === LAND_NONE) {
         // Earthen cliff under the southern edge.
         for (let d = 1; d <= cliff; d++) {
-          if (at(x, y - d) !== LAND_NONE) { c.fillStyle = d < 3 ? '#8a4a30' : r < 0.2 ? '#6e3829' : '#5a2d28'; c.fillRect(x, y, 1, 1); break; }
+          if (at(x, y - d) !== LAND_NONE) { c.fillStyle = look.cliff[d < 3 ? 0 : r < 0.2 ? 1 : 2]; c.fillRect(x, y, 1, 1); break; }
         }
         continue;
       }
       if (cell === WATER) {
         const shore = [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y - 2), at(x, y + 1)].some((n) => n !== WATER);
-        c.fillStyle = shore ? '#c9955a' : (y % 5 === 0 && r < 0.4) ? '#8fd3d6' : '#3f97ad';
+        c.fillStyle = shore ? look.shore : (y % 5 === 0 && r < 0.4) ? look.ripple : look.water;
       } else {
         const blade = r < 0.05 ? 0.8 : r < 0.1 ? 1.1 : 1;
-        c.fillStyle = mix([226, 182, 96], blade * (0.97 + 0.03 * ((x + y) % 2)));
+        c.fillStyle = mix(look.ground, blade * (0.97 + 0.03 * ((x + y) % 2)));
       }
       c.fillRect(x, y, 1, 1);
     }
   }
   // Dark seams between patches.
-  c.fillStyle = '#7d4f33';
+  c.fillStyle = look.seam;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const a = at(x, y);
@@ -149,11 +227,11 @@ export function makeTerrain(scene: Phaser.Scene, t: Terrain): void {
   base.refresh();
 
   // Scenery sits above the ownership tint, away from patch centres and seams.
-  const scenery = scene.textures.createCanvas('scenery', w, h)!;
+  const scenery = scene.textures.createCanvas(`scenery-${biome.id}`, w, h)!;
   const placed: { x: number; y: number }[] = [];
   for (let tries = 0; tries < 3000 && placed.length < 26; tries++) {
     const x = Math.floor(rng() * (w - 16)), y = Math.floor(rng() * (h - 10));
-    const art = [ACACIA, ACACIA, ROCK, MOUND][Math.floor(rng() * 4)];
+    const art = look.scenery[Math.floor(rng() * look.scenery.length)];
     const id = at(x, y);
     if (id < 0) continue;
     const inside = [[14, 0], [0, 9], [14, 9], [7, 11]].every(([dx, dy]) => at(x + dx, y + dy) === id);
@@ -165,18 +243,20 @@ export function makeTerrain(scene: Phaser.Scene, t: Terrain): void {
   }
   scenery.refresh();
 
-  t.centres.forEach((_, id) => {
-    const mask = scene.textures.createCanvas(`patch-${id}`, w, h)!;
-    const line = scene.textures.createCanvas(`edge-${id}`, w, h)!;
+  // Several matches may use different maps, so masks are keyed by biome too.
+  const sheets = t.centres.map((_, id) => {
+    const mask = scene.textures.createCanvas(`patch-${biome.id}-${id}`, w, h)!;
+    const line = scene.textures.createCanvas(`edge-${biome.id}-${id}`, w, h)!;
     mask.context.fillStyle = line.context.fillStyle = '#fff';
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        if (at(x, y) !== id) continue;
-        mask.context.fillRect(x, y, 1, 1);
-        const rim = [[-1, 0], [1, 0], [0, -1], [0, 1], [-2, 0], [2, 0], [0, -2], [0, 2]].some(([dx, dy]) => at(x + dx, y + dy) !== id);
-        if (rim) line.context.fillRect(x, y, 1, 1);
-      }
-    }
-    mask.refresh(); line.refresh();
+    return { mask, line };
   });
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const id = at(x, y);
+      if (id < 0) continue;
+      sheets[id].mask.context.fillRect(x, y, 1, 1);
+      if (RIM.some(([dx, dy]) => at(x + dx, y + dy) !== id)) sheets[id].line.context.fillRect(x, y, 1, 1);
+    }
+  }
+  sheets.forEach(({ mask, line }) => { mask.refresh(); line.refresh(); });
 }

@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { answerBattle, decide } from '../src/core/ai.ts';
 import { ANIMALS, SKILLS } from '../src/core/animals.ts';
-import { Blitz } from '../src/core/blitz.ts';
+import { BIOME_MS, BLITZ_MS, Duel, ROPE, TWIST_MS } from '../src/core/duel.ts';
+import { EXPEDITION } from '../src/core/expedition.ts';
 import {
-  BASKET_SIZE, LATE_START_ANIMALS, NO_ANSWER, attackerWins, callHelper, canCallHelper, endTurn, moveSquad, moveTargets, newConquest,
+  BASKET_SIZE, NO_ANSWER, attackerWins, callHelper, canCallHelper, endTurn, forage, lateStart, moveSquad, moveTargets, newConquest,
   resolveBattle, targets, type Answer, type Conquest,
 } from '../src/core/conquest.ts';
-import { SAVANNA, buildTerrain } from '../src/core/map.ts';
+import { BIOMES, MAP_W, SAVANNA, buildTerrain } from '../src/core/map.ts';
 import { makeRng } from '../src/core/rng.ts';
 import { Lexicon, canSpell, scoreWord } from '../src/core/words.ts';
 
@@ -43,17 +44,18 @@ describe('words', () => {
   });
 });
 
-describe('map', () => {
-  const t = buildTerrain(SAVANNA);
+describe.each(BIOMES)('map: $name', (biome) => {
+  const t = buildTerrain(biome);
   it('is connected, symmetric and gives every patch room and neighbours', () => {
     const seen = new Set([0]);
     for (const i of seen) t.neighbours[i].forEach((n) => seen.add(n));
-    expect(seen.size).toBe(SAVANNA.patches.length);
+    expect(seen.size).toBe(12);
     t.neighbours.forEach((ns, i) => {
       expect(ns.length).toBeGreaterThanOrEqual(2);
       ns.forEach((n) => expect(t.neighbours[n]).toContain(i));
       expect(t.cells.filter((c) => c === i).length).toBeGreaterThan(1500);
     });
+    t.centres.forEach(({ x, y }, i) => expect(t.cells[y * MAP_W + x]).toBe(i));
   });
 });
 
@@ -61,7 +63,7 @@ describe('conquest', () => {
   it('starts evenly apart from the late-start bonus', () => {
     const g = newConquest(buildTerrain(SAVANNA).neighbours, 2, makeRng(3));
     const total = (p: number) => g.patches.filter((x) => x.owner === p).reduce((s, x) => s + x.squad.length, 0);
-    expect(total(1) - total(0)).toBe(LATE_START_ANIMALS);
+    expect(total(1) - total(0)).toBe(lateStart(2));
   });
   it('lone animals cannot attack', () => expect(targets(line([0, 1], [1, 3]), 0)).toEqual([]));
   it('winners march in and leave one behind', () => {
@@ -137,11 +139,11 @@ describe('conquest', () => {
 });
 
 describe('ai', () => {
-  it('only plays legal words and legal moves for whole matches', () => {
+  it.each([2, 3, 4])('only plays legal words and moves in whole %i-player matches', (players) => {
     const { neighbours } = buildTerrain(SAVANNA);
     for (let seed = 0; seed < 5; seed++) {
       const rng = makeRng(seed);
-      const g = newConquest(neighbours, 2, rng);
+      const g = newConquest(neighbours, players, rng);
       for (let step = 0; step < 1000 && g.winner === null; step++) {
         const d = decide(g, ANIMALS[g.turn], rng);
         if (d.type === 'end') { endTurn(g); continue; }
@@ -161,14 +163,93 @@ describe('ai', () => {
   });
 });
 
-describe('blitz', () => {
-  it('gives each word to the first claimant and rejects bad ones', () => {
-    const b = new Blitz(lex, 'gnirtsae');
-    expect(b.submit(0, 'string')).toBe('claimed');
-    expect(b.submit(1, 'string')).toBe('taken');
-    expect(b.submit(1, 'zebra')).toBe('invalid');
-    expect(b.submit(1, 'gn')).toBe('invalid');
-    expect(b.leader).toBe(0);
-    expect(b.totals).toEqual([scoreWord('string'), 0]);
+describe('foraging', () => {
+  it('earns berries and helpers without touching the map', () => {
+    const g = line([0, 2], [1, 2]);
+    expect(forage(g, 0, ans(9, 1, true))).toBe(1);
+    expect(g.players[0].berries).toBe(9);
+    expect(sizes(g)).toEqual([2, 2]);
+  });
+});
+
+describe('duels', () => {
+  const words = (d: Duel) => lex.solve(d.letters).filter((c) => c.word.length >= 3).map((c) => c.word);
+  it('blitz gives each word to the first claimant, rejects bad ones and ends on time', () => {
+    const d = new Duel(lex, 'blitz', makeRng(1));
+    d.start(0);
+    const [w] = words(d);
+    expect(d.submit(0, w, 1)).toBe('claimed');
+    expect(d.submit(1, w, 2)).toBe('taken');
+    expect(d.submit(1, 'qqqq', 3)).toBe('invalid');
+    expect(d.totals).toEqual([scoreWord(w), 0]);
+    expect(d.update(BLITZ_MS - 1)).toEqual([]);
+    expect(d.update(BLITZ_MS)).toEqual(['over']);
+    expect(d.winner).toBe(0);
+    expect(d.submit(1, words(d)[1], BLITZ_MS + 1)).toBe('wait');
+  });
+  it('tug-of-war ends once someone is pulled over', () => {
+    const d = new Duel(lex, 'tug', makeRng(2));
+    d.start(0);
+    for (const w of words(d)) { if (d.lead <= -ROPE) break; d.submit(1, w, 1); }
+    expect(d.update(2)).toEqual(['over']);
+    expect(d.winner).toBe(1);
+  });
+  it('tug-of-war deals new letters along the way', () => {
+    const d = new Duel(lex, 'tug', makeRng(2));
+    d.start(0);
+    const before = d.rack;
+    expect(d.update(20_000)).toEqual(['rack']);
+    expect(d.rack).not.toBe(before);
+  });
+  it('last word alternates turns and is won over rounds', () => {
+    const d = new Duel(lex, 'last', makeRng(3));
+    d.start(0);
+    const first = d.active, [a, b] = words(d);
+    expect(d.submit(1 - first, a, 1)).toBe('wait');
+    expect(d.submit(first, a, 1)).toBe('claimed');
+    expect(d.active).toBe(1 - first);
+    expect(d.submit(1 - first, a, 2)).toBe('taken');
+    expect(d.submit(1 - first, b, 2)).toBe('claimed');
+    expect(d.update(60_000)).toEqual(['round', 'rack']);
+    expect(d.rounds[1 - first]).toBe(1);
+    expect(d.active).toBe(first);
+    expect(d.update(120_000)).toEqual(['over']);
+    expect(d.winner).toBe(1 - first);
+  });
+  it('heatwave and overgrowth double the right words', () => {
+    const hot = new Duel(lex, 'biome', makeRng(4), 'heat');
+    const letter = hot.rack[hot.special!];
+    for (const w of words(hot)) expect(hot.value(w)).toBe(scoreWord(w) * (w.includes(letter) ? 2 : 1));
+    const long = new Duel(lex, 'biome', makeRng(4), 'long');
+    for (const w of words(long)) expect(long.value(w)).toBe(scoreWord(w) * (w.length > 4 ? 2 : 1));
+  });
+  it('deep freeze blocks one letter and moves on', () => {
+    const d = new Duel(lex, 'biome', makeRng(5), 'freeze');
+    d.start(0);
+    const blocked = lex.solve(d.rack).find((c) => !canSpell(c.word, d.letters))!;
+    expect(d.submit(0, blocked.word, 1)).toBe('frozen');
+    const before = d.special;
+    expect(d.update(TWIST_MS)).toEqual(['twist']);
+    expect(d.special).not.toBe(before);
+    expect(d.update(BIOME_MS)).toEqual(['over']);
+  });
+  it('sandstorms shuffle', () => {
+    const d = new Duel(lex, 'biome', makeRng(6), 'storm');
+    d.start(0);
+    expect(d.update(TWIST_MS)).toEqual(['shuffle']);
+  });
+  it('the ai only offers words it could claim', () => {
+    const d = new Duel(lex, 'biome', makeRng(7), 'freeze');
+    for (let i = 0; i < 15; i++) expect(d.submit(1, d.aiWord(ANIMALS[0], SKILLS[2])!, i)).toBe('claimed');
+  });
+});
+
+describe('expedition', () => {
+  it('only names real animals, biomes and skills', () => {
+    for (const s of EXPEDITION) {
+      expect(BIOMES.some((b) => b.id === s.biome) && !!SKILLS[s.skill]).toBe(true);
+      expect(new Set(s.rivals).size).toBe(s.rivals.length);
+      s.rivals.forEach((r) => expect(ANIMALS.some((a) => a.id === r)).toBe(true));
+    }
   });
 });

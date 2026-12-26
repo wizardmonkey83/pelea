@@ -7,7 +7,7 @@ const noticeChance = (animal: Animal, skill: Skill, length: number): number =>
   Math.min(0.95, skill.notice * animal.wit * skill.falloff ** (length - 4));
 
 /** Runs down the best words it knows and plays the first one it happens to notice. */
-export function chooseWord(known: Candidate[], animal: Animal, skill: Skill, rng: Rng): Candidate | null {
+export function chooseWord<T extends Candidate>(known: T[], animal: Animal, skill: Skill, rng: Rng): T | null {
   const usable = known.filter((c) => c.tier <= skill.maxTier);
   return usable.find((c) => rng() < noticeChance(animal, skill, c.word.length)) ?? usable.at(-1) ?? null;
 }
