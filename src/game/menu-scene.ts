@@ -97,6 +97,8 @@ export class MenuScene extends BaseScene {
       { name: 'How to play', value: () => '', change: () => this.help(), plain: true },
       { name: 'Start', value: () => '', change: () => this.launch(), plain: true },
     );
+    // Only the desktop app can close itself; it serves the game from app://.
+    if (location.protocol === 'app:') rows.push({ name: 'Quit', value: () => '', change: () => window.close(), plain: true });
     return rows;
   }
 

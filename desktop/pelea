@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Starts Pelea. This is the file to pick in Heroic.
+here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+export PELEA_SAVE="$here/save"
+# Heroic may preload libraries or set Electron options meant for itself.
+unset ELECTRON_RUN_AS_NODE
+
+flags=()
+# Flatpak and Steam's runtime are sandboxes that stop Chromium from making its own inside them.
+if [[ -e /.flatpak-info || -d /run/pressure-vessel ]]; then flags+=(--no-sandbox); fi
+# X11 works in both Bazzite's desktop and Gaming Mode.
+if [[ -n "${DISPLAY:-}" ]]; then flags+=(--ozone-platform=x11); fi
+
+exec "$here/app/electron" "${flags[@]}" "$@"
