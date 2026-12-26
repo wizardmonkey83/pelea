@@ -3,7 +3,9 @@ import { Duel, ROPE, ROUNDS_TO_WIN, type ClaimResult, type DuelMode } from '../c
 import { addBackdrop } from './backdrop.ts';
 import { BaseScene, type Action } from './base-scene.ts';
 import { Hand } from './hand.ts';
-import { controlsFor, keyMove, padMove, type Move } from './player-input.ts';
+import { pads, seats as padSeats } from './controllers.ts';
+import { SPELL, quitHint } from './controls.ts';
+import { keyMove, padMove, type Move } from './player-input.ts';
 import { clearStop } from './save.ts';
 import { play } from './sfx.ts';
 import { isDuo, shared, type MatchSetup } from './state.ts';
@@ -34,7 +36,6 @@ export class DuelScene extends BaseScene {
   private lists: Phaser.GameObjects.Text[] = [];
   private boards: Phaser.GameObjects.Rectangle[] = [];
   private notes: Phaser.GameObjects.Text[] = [];
-  private legends: Phaser.GameObjects.Text[] = [];
   private flag: Phaser.GameObjects.Container | null = null;
 
   constructor() { super('duel'); }
@@ -44,7 +45,8 @@ export class DuelScene extends BaseScene {
     this.setupInput();
     const { seats, mode, biome } = this.setup;
     this.duo = isDuo(seats);
-    this.hands = []; this.totals = []; this.lists = []; this.boards = []; this.notes = []; this.legends = []; this.flag = null; this.playing = false; this.lastBeep = 0;
+    padSeats.begin(this.duo, pads().map((p) => p.index));
+    this.hands = []; this.totals = []; this.lists = []; this.boards = []; this.notes = []; this.flag = null; this.playing = false; this.lastBeep = 0;
     this.duel = new Duel(shared.lex, mode, Math.random, biome.twist);
     addBackdrop(this, biome);
     seats.forEach(({ animal }, i) => {
@@ -56,9 +58,8 @@ export class DuelScene extends BaseScene {
       this.totals.push(label(this, X[i], 156, '0', 88, C.gold));
       this.notes.push(label(this, X[i], 690, '', 32, C.gold).setStroke(hex(C.ink), 8));
       this.lists.push(label(this, X[i], 262, '', 30).setOrigin(0.5, 0).setLineSpacing(4));
-      this.legends.push(label(this, X[i], 985, '', 24).setStroke(hex(C.ink), 6));
     });
-    this.add.rectangle(W / 2, 850, 6, 420, C.gold, 0.6);
+    this.add.rectangle(W / 2, 825, 6, 370, C.gold, 0.6);
     this.add.rectangle(W / 2, 96, 170, 120, C.night).setStrokeStyle(8, C.gold);
     this.clock = label(this, W / 2, 94, '', 78);
     const goal = {
@@ -81,7 +82,7 @@ export class DuelScene extends BaseScene {
 
   private begin(): void {
     this.playing = true;
-    this.duel.start(this.time.now);
+    this.duel.start(this.now);
     if (this.setup.mode === 'tug') this.drawRope();
     this.dealHands();
     if (!this.duo) {
@@ -89,6 +90,10 @@ export class DuelScene extends BaseScene {
       button(this, X[0] + 150, 1040, 260, 'Claim', () => this.act({ player: 0, action: 'submit' })).setScale(0.8);
       this.add.image(X[1], 850, this.setup.seats[1].animal.id).setScale(14).setFlipX(true);
     }
+    (this.duo ? [0, 1] : [0]).forEach((i) => {
+      this.hints(X[i], this.duo ? 990 : 976, (d) => SPELL[d], 24, () => padSeats.device(i));
+    });
+    this.hints(this.duo ? W / 2 : X[1], 1045, (d) => [quitHint(d, 'Leave')], 22);
     this.planAi();
   }
 
@@ -123,13 +128,13 @@ export class DuelScene extends BaseScene {
 
   private planAi(): void {
     const { animal, skill } = this.setup.seats[1];
-    this.aiAt = this.time.now + this.duel.aiPause(animal, skill);
+    this.aiAt = this.now + this.duel.aiPause(animal, skill);
   }
 
   update(time: number): void {
     this.pollPads(time);
     if (!this.playing) return;
-    const now = this.time.now;
+    const now = this.now;
     for (const event of this.duel.update(now)) {
       if (event === 'over') { this.finish(); return; }
       if (event === 'round') { this.notes.forEach((n, i) => n.setText(i === this.duel.active ? 'Out of time! You start.' : 'Round won!')); play('win'); this.paint(); }
@@ -142,25 +147,24 @@ export class DuelScene extends BaseScene {
     this.clock.setText(`${secs}`).setColor(hex(secs <= 5 ? C.red : C.cream));
     if (secs <= 5 && secs !== this.lastBeep) play('hurry');
     this.lastBeep = secs;
-    this.legends.forEach((l, i) => { if (this.duo || i === 0) l.setText(controlsFor(i, this.duo)); });
   }
 
   private aiMove(): void {
     const { animal, skill } = this.setup.seats[1];
     const word = this.duel.aiWord(animal, skill);
-    if (word && this.duel.submit(1, word, this.time.now) === 'claimed') this.claimed(1);
+    if (word && this.duel.submit(1, word, this.now) === 'claimed') this.claimed(1);
     this.planAi();
   }
 
   protected onKey(e: KeyboardEvent): boolean {
     if (e.key === 'Escape') { this.quit(); return true; }
-    const move = this.playing ? keyMove(e, this.duo) : null;
+    const move = this.playing ? keyMove(e) : null;
     if (move) this.act(move);
     return this.playing;
   }
   protected onAction(a: Action, pad: number): void {
     if (a === 'menu') { this.quit(); return; }
-    const move = this.playing ? padMove(a, pad, this.duo) : null;
+    const move = this.playing ? padMove(a, pad) : null;
     if (move) this.act(move);
   }
 
@@ -171,7 +175,7 @@ export class DuelScene extends BaseScene {
     if (action && action !== 'submit') { hand.apply(action); return; }
     if (!hand.ready || !hand.word) return;
     const { word } = hand;
-    const result = this.duel.submit(player, word, this.time.now);
+    const result = this.duel.submit(player, word, this.now);
     if (result === 'claimed') { hand.clear(); play('good'); this.claimed(player); return; }
     play('bad'); hand.lock(LOCK_MS);
     this.notes[player].setText(`${word.toUpperCase()} ${PROBLEM[result]}`);

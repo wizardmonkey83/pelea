@@ -4,7 +4,9 @@ import { makeRng, type Rng } from '../core/rng.ts';
 import { RACK_SIZE, scoreWord } from '../core/words.ts';
 import { BaseScene, type Action } from './base-scene.ts';
 import { Hand } from './hand.ts';
-import { controlsFor, keyMove, padMove, type Move } from './player-input.ts';
+import { pads, seats as padSeats } from './controllers.ts';
+import { SPELL, quitHint } from './controls.ts';
+import { keyMove, padMove, type Move } from './player-input.ts';
 import { dailyBest, recordDaily, today } from './save.ts';
 import { play } from './sfx.ts';
 import { shared, type Seat } from './state.ts';
@@ -34,7 +36,7 @@ abstract class SoloScene extends BaseScene {
     label(this, W / 2, 160, subtitle, 34);
     this.bar = this.add.rectangle(260, 230, W - 520, 24, C.gold).setOrigin(0, 0.5);
     this.note = label(this, W / 2, 440, '', 36);
-    label(this, W / 2, 900, controlsFor(0, false), 26);
+    this.hints(W / 2, 905, (d) => [...SPELL[d], quitHint(d, quitText)], 26, () => padSeats.device(0));
     button(this, W / 2 - 330, 1010, 290, 'Shuffle', () => this.hand?.mix(), C.panelLight);
     button(this, W / 2, 1010, 290, 'Play word', () => this.submit());
     button(this, W / 2 + 330, 1010, 290, quitText, () => this.onQuit(), C.panelLight);
@@ -51,8 +53,8 @@ abstract class SoloScene extends BaseScene {
   update(time: number): void {
     this.pollPads(time);
     if (!this.hand?.enabled) return;
-    this.startedAt ??= this.time.now;
-    const left = Math.max(0, this.lengthMs - (this.time.now - this.startedAt));
+    this.startedAt ??= this.now;
+    const left = Math.max(0, this.lengthMs - (this.now - this.startedAt));
     this.bar.setScale(left / this.lengthMs, 1).setFillStyle(left < 5000 ? C.red : C.gold);
     if (left > 0 && left < 5000 && Math.ceil(left / 1000) !== this.lastBeep) { this.lastBeep = Math.ceil(left / 1000); play('hurry'); }
     if (left === 0) this.answer(shared.lex.has(this.hand.word) ? this.hand.word : '');
@@ -60,13 +62,13 @@ abstract class SoloScene extends BaseScene {
 
   protected onKey(e: KeyboardEvent): boolean {
     if (e.key === 'Escape') { this.onQuit(); return true; }
-    const move = keyMove(e, false);
+    const move = keyMove(e);
     if (move) this.act(move);
     return true;
   }
   protected onAction(a: Action, pad: number): void {
     if (a === 'menu') { this.onQuit(); return; }
-    const move = padMove(a, pad, false);
+    const move = padMove(a, pad);
     if (move) this.act(move);
   }
   private act({ action, letter }: Move): void {
@@ -85,7 +87,7 @@ abstract class SoloScene extends BaseScene {
     this.dialog?.close();
     this.hand!.enabled = false;
     play(word ? 'good' : 'bad');
-    this.onWord(word ? { word, score: scoreWord(word), timeMs: this.time.now - (this.startedAt ?? this.time.now), solvedAll: word.length === RACK_SIZE } : NO_ANSWER);
+    this.onWord(word ? { word, score: scoreWord(word), timeMs: this.now - (this.startedAt ?? this.now), solvedAll: word.length === RACK_SIZE } : NO_ANSWER);
   }
 }
 
@@ -132,6 +134,7 @@ export class DailyScene extends SoloScene {
   private logText!: Phaser.GameObjects.Text;
   constructor() { super('daily'); }
   create(): void {
+    padSeats.begin(false, pads().map((p) => p.index));
     this.date = today();
     this.rng = makeRng(Number(this.date.replaceAll('-', '')));
     this.round = 0; this.total = 0; this.possible = 0; this.log = [];

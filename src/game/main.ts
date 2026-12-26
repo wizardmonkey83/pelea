@@ -5,6 +5,7 @@ import { BattleScene } from './battle-scene.ts';
 import { ConquestScene } from './conquest-scene.ts';
 import { DuelScene } from './duel-scene.ts';
 import { MenuScene } from './menu-scene.ts';
+import { PauseScene } from './pause-scene.ts';
 import { DailyScene, ForageScene } from './solo-scene.ts';
 import { makeSprites } from './sprites.ts';
 import { shared } from './state.ts';
@@ -34,6 +35,6 @@ await document.fonts.load('400 32px "Jersey 10"').catch(() => undefined);
 const game = new Phaser.Game({
   type: Phaser.AUTO, width: W, height: H, pixelArt: true, backgroundColor: hex(C.night), disableContextMenu: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, MenuScene, ConquestScene, BattleScene, ForageScene, DuelScene, DailyScene],
+  scene: [BootScene, MenuScene, ConquestScene, BattleScene, ForageScene, DuelScene, DailyScene, PauseScene],
 });
 if (import.meta.env.DEV) Object.assign(window, { pelea: { game, shared } });

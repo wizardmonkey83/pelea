@@ -7,9 +7,10 @@ import {
 } from '../core/conquest.ts';
 import { MAP_H, MAP_W, type Terrain } from '../core/map.ts';
 import { shuffle } from '../core/rng.ts';
-import { BaseScene, pads, type Action } from './base-scene.ts';
+import { BaseScene, type Action } from './base-scene.ts';
 import type { BattleData } from './battle-scene.ts';
-import { padPlayer } from './player-input.ts';
+import { pads, seats as padSeats } from './controllers.ts';
+import { mapHints } from './controls.ts';
 import { clearStop } from './save.ts';
 import { play } from './sfx.ts';
 import type { ForageData } from './solo-scene.ts';
@@ -53,6 +54,7 @@ export class ConquestScene extends BaseScene {
     makeTerrain(this, biome, terrain);
     this.seats = shuffle(this.setup.seats, Math.random);
     this.duo = isDuo(this.seats);
+    padSeats.begin(this.duo, pads().map((p) => p.index));
     this.g = newConquest(terrain.neighbours, this.seats.length, Math.random);
     this.selected = null; this.moving = null; this.busy = false;
     const art = (key: string, y = TOP) => this.add.image(LEFT, y, key).setOrigin(0).setScale(SCALE);
@@ -62,7 +64,8 @@ export class ConquestScene extends BaseScene {
     this.edges = terrain.centres.map((_, i) => art(`edge-${biome.id}-${i}`).setVisible(false));
     this.squads = this.add.container(0, 0);
     this.hud = this.add.container(0, 0);
-    this.hint = label(this, 90, 1018, '', 28, C.cream, 0);
+    this.hint = label(this, 90, 1000, '', 28, C.cream, 0);
+    this.hints(90, 1050, mapHints, 24, () => padSeats.device(this.turnSeat.human ?? 0), 'left');
     this.toastText = label(this, W / 2, H / 2, '', 56, C.gold).setDepth(500).setAlpha(0).setStroke(hex(C.ink), 12);
     button(this, W - 210, 1020, 290, 'End turn', () => this.finishTurn());
 
@@ -98,7 +101,7 @@ export class ConquestScene extends BaseScene {
   // ---- input ----
   protected onAction(a: Action, pad: number): void {
     // With a controller each, only the player whose turn it is can steer. The keyboard is always shared.
-    if (this.duo && pad >= 0 && a !== 'menu' && pads().length >= 2 && this.turnSeat.human !== padPlayer(pad, true)) return;
+    if (this.duo && pad >= 0 && a !== 'menu' && padSeats.bothPads && this.turnSeat.human !== padSeats.playerOf(pad)) return;
     if (this.moving) { this.adjustMove(a); return; }
     if (a === 'left' || a === 'right' || a === 'up' || a === 'down') this.steer(a);
     if (a === 'ok') this.press(this.cursor);

@@ -1,4 +1,7 @@
 import Phaser from 'phaser';
+import { pads, seats, type Device } from './controllers.ts';
+import { dialogHints, type Hint } from './controls.ts';
+import { HintBar } from './hints.ts';
 import { C, H, W, label, panel } from './theme.ts';
 import { play } from './sfx.ts';
 
@@ -11,33 +14,42 @@ const KEYS: Record<string, Action> = {
 // Standard gamepad layout: A, B, X, Y, Start, d-pad.
 const BUTTONS: [number, Action][] = [[0, 'ok'], [1, 'back'], [2, 'alt'], [3, 'submit'], [9, 'menu'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']];
 
-export const pads = (): Gamepad[] => [...navigator.getGamepads()].filter((p): p is Gamepad => !!p?.connected);
+const STEERING: Action[] = ['left', 'right', 'up', 'down'];
 
-interface Dialog { act: (a: Action) => void; close: () => void }
+export interface Dialog { act: (a: Action) => void; close: () => void }
 
 /** Shared keyboard and controller handling, plus a simple choice dialog. */
 export abstract class BaseScene extends Phaser.Scene {
   private held = new Map<number, Map<Action, number>>();
   private fresh = true;
+  private bars: HintBar[] = [];
+  private polledAt = 0;
+  private skipped = 0;
+  private resumed = false;
+  /** Whether a spare controller can join a two-player match here. */
+  protected joins = true;
+  /** Milliseconds on this scene's clock. Unlike Phaser's `time.now`, it stands still while the scene is paused. */
+  now = 0;
   protected dialog: Dialog | null = null;
 
-  /** `pad` is the controller's position among connected controllers, or -1 for keyboard. */
+  /** `pad` is the controller's browser index, or -1 for keyboard. */
   protected abstract onAction(action: Action, pad: number): void;
   /** Return true when the scene has used the key itself. */
   protected onKey(_e: KeyboardEvent): boolean { return false; }
 
   protected setupInput(): void {
-    this.dialog = null; this.fresh = true; this.held.clear();
+    this.dialog = null; this.fresh = true; this.held.clear(); this.bars = []; this.resumed = false;
     // Read keys from the window: Phaser replays its queue when several arrive in one frame, doubling letters.
     const onKeyDown = (e: KeyboardEvent) => {
       if (!this.scene.isActive()) return;
+      seats.use(null);
       if (['Tab', 'ArrowUp', 'ArrowDown', ' ', 'Backspace'].includes(e.key)) e.preventDefault();
       if (!this.dialog && this.onKey(e)) return;
       const action = KEYS[e.key];
       if (action && !(e.repeat && !['left', 'right', 'up', 'down'].includes(action))) this.route(action, -1);
     };
     window.addEventListener('keydown', onKeyDown);
-    const reset = () => { this.fresh = true; };
+    const reset = () => { this.fresh = true; this.resumed = true; };
     this.events.on('resume', reset);
     this.events.once('shutdown', () => {
       window.removeEventListener('keydown', onKeyDown);
@@ -50,10 +62,29 @@ export abstract class BaseScene extends Phaser.Scene {
     else this.onAction(action, pad);
   }
 
+  /** Button prompts that follow whichever device is in use. */
+  protected hints(x: number, y: number, read: (d: Device) => Hint[], size = 24, device = (): Device => seats.latest(pads().map((p) => p.index)), align: 'centre' | 'left' = 'centre'): HintBar {
+    const bar = new HintBar(this, x, y, () => { const d = device(); return { hints: read(d), pad: d === 'pad' }; }, size, align);
+    this.bars.push(bar);
+    return bar;
+  }
+
+  /** A player's controller has gone: stop everything until they are ready. */
+  protected onLost(lost: number[]): void {
+    this.scene.launch('pause', { from: this.scene.key, lost, duo: seats.isDuo });
+    this.scene.pause();
+  }
+
   protected pollPads(now: number): void {
-    const list = pads();
+    if (this.resumed) { this.skipped += now - this.polledAt; this.resumed = false; }
+    this.polledAt = now; this.now = now - this.skipped;
+    const list = pads(), connected = list.map((p) => p.index);
+    for (const slot of this.held.keys()) if (!connected.includes(slot)) this.held.delete(slot);
+    const lost = seats.lost(connected);
+    if (lost.length) { this.onLost(lost); return; }
     const pressed: [Action, number][] = [];
-    list.forEach((pad, slot) => {
+    list.forEach((pad) => {
+      const slot = pad.index;
       const before = this.held.get(slot) ?? new Map<Action, number>();
       const down = new Set<Action>(BUTTONS.filter(([b]) => pad.buttons[b]?.pressed).map(([, a]) => a));
       const [x = 0, y = 0] = pad.axes;
@@ -72,26 +103,34 @@ export abstract class BaseScene extends Phaser.Scene {
       this.held.set(slot, after);
     });
     this.fresh = false;
-    for (const [a, slot] of pressed) if (this.scene.isActive()) this.route(a, slot);
+    for (const [a, slot] of pressed) {
+      if (!this.scene.isActive()) break;
+      if (this.joins && !STEERING.includes(a) && seats.join(slot)) { play('good'); continue; }
+      seats.use(slot);
+      this.route(a, slot);
+    }
+    this.bars = this.bars.filter((b) => b.root.active);
+    this.bars.forEach((b) => b.refresh());
   }
 
   protected choose(title: string, body: string, options: string[], done: (index: number) => void, backIndex = options.length - 1): void {
     const layer = this.add.container(0, 0).setDepth(1000);
     const text = label(this, W / 2, 0, body, 30);
-    const h = 250 + text.height, w = Math.max(860, options.length * 330 + 80, text.width + 100);
+    const h = 310 + text.height, w = Math.max(860, options.length * 330 + 80, text.width + 100);
     const top = H / 2 - h / 2;
     layer.add([
       this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.55).setInteractive(),
       panel(this, W / 2, H / 2, w, h, C.panel, C.gold),
       label(this, W / 2, top + 58, title, 44, C.gold),
       text.setY(top + 104 + text.height / 2),
+      this.hints(W / 2, H / 2 + h / 2 - 46, dialogHints).root,
     ]);
     let index = 0;
     const boxes = options.map((option, i) => {
       const x = W / 2 + (i - (options.length - 1) / 2) * 330;
-      const box = this.add.rectangle(x, H / 2 + h / 2 - 66, 300, 66, C.panelLight).setInteractive({ useHandCursor: true });
+      const box = this.add.rectangle(x, H / 2 + h / 2 - 122, 300, 66, C.panelLight).setInteractive({ useHandCursor: true });
       box.on('pointerover', () => { index = i; paint(); }).on('pointerdown', () => finish(i));
-      layer.add([box, label(this, x, H / 2 + h / 2 - 68, option, 30)]);
+      layer.add([box, label(this, x, H / 2 + h / 2 - 124, option, 30)]);
       return box;
     });
     const paint = () => boxes.forEach((b, i) => b.setFillStyle(i === index ? 0x9c4a1c : C.panelLight).setStrokeStyle(i === index ? 5 : 0, C.gold));

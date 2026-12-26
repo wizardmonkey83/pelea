@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { LETTER_VALUES } from '../core/words.ts';
 import { C, label } from './theme.ts';
+import type { BaseScene } from './base-scene.ts';
 import type { HandAction } from './player-input.ts';
 import { play } from './sfx.ts';
 
@@ -21,11 +22,11 @@ export class Hand {
   private marker: Phaser.GameObjects.Rectangle;
   readonly root: Phaser.GameObjects.Container;
   enabled = false;
-  private scene: Phaser.Scene;
+  private scene: BaseScene;
   private rack: string;
   private limit: number;
 
-  constructor(scene: Phaser.Scene, x: number, rackY: number, wordY: number, rack: string, limit: number, showCursor: boolean) {
+  constructor(scene: BaseScene, x: number, rackY: number, wordY: number, rack: string, limit: number, showCursor: boolean) {
     this.scene = scene; this.rack = rack; this.limit = limit;
     this.order = [...rack].map((_, i) => i);
     this.root = scene.add.container(0, 0);
@@ -59,7 +60,7 @@ export class Hand {
 
   get word(): string { return this.picked.map((i) => this.rack[i]).join(''); }
   get length(): number { return this.picked.length; }
-  get ready(): boolean { return this.enabled && this.scene.time.now >= this.lockedUntil; }
+  get ready(): boolean { return this.enabled && this.scene.now >= this.lockedUntil; }
 
   private pick(i: number): void {
     if (!this.ready) return;
@@ -100,7 +101,7 @@ export class Hand {
 
   /** Shakes and ignores input for a moment after a bad word. */
   lock(ms: number): void {
-    this.lockedUntil = this.scene.time.now + ms;
+    this.lockedUntil = this.scene.now + ms;
     this.clear();
     this.root.setAlpha(0.45);
     this.scene.tweens.add({ targets: this.root, x: { from: -10, to: 10 }, duration: 50, yoyo: true, repeat: 3, onComplete: () => this.root.setX(0) });

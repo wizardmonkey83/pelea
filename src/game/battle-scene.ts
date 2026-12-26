@@ -7,7 +7,9 @@ import { RACK_SIZE, scoreWord } from '../core/words.ts';
 import { addBackdrop } from './backdrop.ts';
 import { BaseScene, type Action } from './base-scene.ts';
 import { Hand } from './hand.ts';
-import { controlsFor, keyMove, padMove, type Move } from './player-input.ts';
+import { seats as padSeats } from './controllers.ts';
+import { SPELL, okHint, quitHint } from './controls.ts';
+import { keyMove, padMove, type Move } from './player-input.ts';
 import { play } from './sfx.ts';
 import { shared, type MatchSetup, type Seat } from './state.ts';
 import { C, H, W, button, hex, label, panel } from './theme.ts';
@@ -127,7 +129,7 @@ export class BattleScene extends BaseScene {
   }
 
   private begin(): void {
-    this.phase = 'spell'; this.startedAt = this.time.now;
+    this.phase = 'spell'; this.startedAt = this.now;
     this.sides.forEach((s, i) => {
       const limit = this.size(s.patch);
       if (s.seat.human === null) { s.answer = answerBattle(shared.lex, this.rack, limit, s.seat.animal, s.seat.skill, Math.random); return; }
@@ -135,7 +137,7 @@ export class BattleScene extends BaseScene {
       s.hand.placeWord(X[i]);
       s.hand.enabled = true;
       s.status.setText(`Use up to ${limit} letters`);
-      this.tools.add(label(this, this.duo ? X[i] : W / 2, 920, controlsFor(i, this.duo), 26).setStroke(hex(C.ink), 6));
+      this.tools.add(this.hints(this.duo ? X[i] : W / 2, 925, (d) => (this.duo ? SPELL[d] : [...SPELL[d], quitHint(d, 'Give up')]), 26, () => padSeats.device(i)).root);
     });
     if (this.duo) { this.tools.add(this.add.rectangle(W / 2, 850, 6, 420, C.panelLight)); return; }
     this.tools.add([
@@ -148,7 +150,7 @@ export class BattleScene extends BaseScene {
   update(time: number): void {
     this.pollPads(time);
     if (this.phase !== 'spell') return;
-    const elapsed = this.time.now - this.startedAt, left = Math.max(0, BATTLE_MS - elapsed);
+    const elapsed = this.now - this.startedAt, left = Math.max(0, BATTLE_MS - elapsed);
     this.bar.setScale(left / BATTLE_MS, 1).setFillStyle(left < 10_000 ? C.red : C.gold);
     this.sides.forEach((s, i) => {
       if (s.done) return;
@@ -172,7 +174,7 @@ export class BattleScene extends BaseScene {
   protected onKey(e: KeyboardEvent): boolean {
     if (this.phase !== 'spell') return false;
     if (e.key === 'Escape') { if (!this.duo) this.giveUp(); return true; }
-    const move = keyMove(e, this.duo);
+    const move = keyMove(e);
     if (move) this.act(move);
     return true;
   }
@@ -181,7 +183,7 @@ export class BattleScene extends BaseScene {
     if (this.phase === 'result') { if (a === 'ok') this.leave(); return; }
     if (this.phase !== 'spell') return;
     if (a === 'menu') { if (!this.duo) this.giveUp(); return; }
-    const move = padMove(a, pad, this.duo);
+    const move = padMove(a, pad);
     if (move) this.act(move);
   }
 
@@ -197,7 +199,7 @@ export class BattleScene extends BaseScene {
     const s = this.sides[i];
     if (this.phase !== 'spell' || s.done || !s.hand?.ready || !s.hand.word) return;
     const { word } = s.hand;
-    if (shared.lex.has(word)) { play('good'); this.lockIn(i, word, this.time.now - this.startedAt); return; }
+    if (shared.lex.has(word)) { play('good'); this.lockIn(i, word, this.now - this.startedAt); return; }
     s.strikes++; play('bad');
     if (s.strikes >= MAX_STRIKES) { this.lockIn(i, '', BATTLE_MS); s.status.setText('Three bad words. Out of this one!'); return; }
     s.status.setText(`${word.toUpperCase()} is not a word!  Strike ${s.strikes} of ${MAX_STRIKES}`);
@@ -271,6 +273,7 @@ export class BattleScene extends BaseScene {
     label(this, W / 2, 705, you(winner) ? 'You win!' : `${this.name(winner)} wins${this.duo ? '!' : ''}`, 64, good ? C.gold : C.red);
     label(this, W / 2, 835, lines.join('\n'), 32);
     button(this, W / 2, 1010, 320, 'Continue', () => this.leave());
+    this.hints(W / 2 + 215, 1010, (d) => [okHint(d, '')], 26);
     play(good ? 'win' : 'lose');
   }
 

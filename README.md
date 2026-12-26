@@ -22,6 +22,8 @@ Solo only:
 - **Expedition:** twelve stops across the savanna, tundra, jungle and desert. Progress is saved in the browser.
 - **Daily Five:** five racks that change every day.
 
+If a controller disconnects mid-match, the game pauses until that player reconnects or switches to the keyboard. Settings > Controls lists every button.
+
 Two players can use two controllers, one controller plus keyboard, or a split keyboard (WASD/Q/E and arrows/right Shift/Enter).
 
 ## Layout

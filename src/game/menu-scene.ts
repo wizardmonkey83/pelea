@@ -5,6 +5,9 @@ import { EXPEDITION } from '../core/expedition.ts';
 import { BIOMES, type Biome } from '../core/map.ts';
 import { pick, shuffle } from '../core/rng.ts';
 import { BaseScene, type Action } from './base-scene.ts';
+import { CONTROLS, menuHints } from './controls.ts';
+import { seats as padSeats } from './controllers.ts';
+import { chip } from './hints.ts';
 import { DUEL_NAMES, type DuelSetup } from './duel-scene.ts';
 import { cleared, dailyBest, today } from './save.ts';
 import { isMuted, play, toggleMute } from './sfx.ts';
@@ -47,6 +50,7 @@ export class MenuScene extends BaseScene {
 
   create(): void {
     this.setupInput();
+    padSeats.end();
     if (choice.stop < 0 || choice.stop < cleared()) choice.stop = Math.min(cleared(), EXPEDITION.length - 1);
     makeTerrain(this, this.biome, terrainOf(this.biome));
     this.backdrop = ['terrain', 'scenery'].map((k) => this.add.image(W / 2, H / 2 + 50, `${k}-${this.biome.id}`).setScale(6).setAlpha(0.22));
@@ -59,7 +63,7 @@ export class MenuScene extends BaseScene {
     this.time.addEvent({ delay: 2600, loop: true, callback: () => { this.portraits(true); this.time.delayedCall(140, () => this.portraits()); } });
     this.list = this.add.container(0, 0);
     this.about = label(this, W / 2, 968, '', 30);
-    label(this, W / 2, 1040, 'Arrows + Enter, mouse, or controller', 26, 0xb9a3b5);
+    this.hints(W / 2, 1036, menuHints, 26);
     this.paint();
   }
 
@@ -89,7 +93,7 @@ export class MenuScene extends BaseScene {
       if (!duo) rows.push({ name: 'Rival skill', value: () => SKILLS[choice.skill].name, change: (s) => { choice.skill = wrap(choice.skill, s, SKILLS.length); } });
     }
     rows.push(
-      { name: 'Sound', value: () => (isMuted() ? 'Off' : 'On'), change: () => { toggleMute(); } },
+      { name: 'Settings', value: () => '', change: () => this.settings(), plain: true },
       { name: 'How to play', value: () => '', change: () => this.help(), plain: true },
       { name: 'Start', value: () => '', change: () => this.launch(), plain: true },
     );
@@ -147,6 +151,44 @@ export class MenuScene extends BaseScene {
     const other = this.mode === 'expedition' ? animalById(this.stop.rivals[0]) : ANIMALS[choice.rival];
     this.you.setTexture(ANIMALS[choice.animal].id + (blink ? '-shut' : ''));
     this.them.setTexture(other.id + (blink ? '-shut' : ''));
+  }
+
+  private settings(): void {
+    this.choose('Settings', '', [`Sound: ${isMuted() ? 'Off' : 'On'}`, 'Controls', 'Back'], (i) => {
+      if (i === 0) { toggleMute(); this.settings(); }
+      if (i === 1) this.controls();
+    });
+  }
+
+  /** Read-only: the controls are the same for everyone. */
+  private controls(): void {
+    const cols = [150, 640, 960, 1290, 1560], top = 218;
+    const layer = this.add.container(0, 0).setDepth(1000);
+    layer.add([
+      this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.7).setInteractive(),
+      panel(this, W / 2, 536, 1740, 990, C.panel, C.gold),
+      label(this, W / 2, 96, 'Controls', 56, C.gold),
+      ...['', 'Controller', 'Keyboard', 'Shared: P1', 'Shared: P2'].map((t, i) => label(this, cols[i], 165, t, 30, C.gold, 0)),
+    ]);
+    let y = top;
+    for (const { title, rows } of CONTROLS) {
+      layer.add(label(this, cols[0], y, title, 30, 0xb9a3b5, 0));
+      y += 52;
+      for (const [action, ...devices] of rows) {
+        layer.add(label(this, cols[0], y, action, 28, C.cream, 0));
+        devices.forEach((keys, i) => { let x = cols[i + 1]; for (const k of keys) x += chip(this, layer, k, x, y, 24, i === 0) + 8; });
+        y += 52;
+      }
+      y += 14;
+    }
+    layer.add([
+      label(this, W / 2, 880, 'Two players: use a controller each, one controller (player 2) and the keyboard (player 1), or share the keyboard.', 26),
+      this.hints(W / 2, 964, (d) => [[[d === 'pad' ? 'B' : 'Esc'], 'Back']], 30).root,
+    ]);
+    const close = () => { layer.destroy(); this.dialog = null; };
+    const back = () => { close(); play('undo'); this.settings(); };
+    layer.add(this.add.zone(W / 2, 964, 400, 70).setInteractive({ useHandCursor: true }).on('pointerdown', back));
+    this.dialog = { close, act: (a) => { if (a === 'ok' || a === 'back') back(); } };
   }
 
   private help(): void {
