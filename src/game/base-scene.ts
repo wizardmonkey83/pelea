@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { HERO_W, dressCard, popIn, type CardLook } from './cards.ts';
 import { pads, seats, type Device } from './controllers.ts';
 import { dialogHints, type Hint } from './controls.ts';
 import { HintBar } from './hints.ts';
@@ -113,24 +114,26 @@ export abstract class BaseScene extends Phaser.Scene {
     this.bars.forEach((b) => b.refresh());
   }
 
-  protected choose(title: string, body: string, options: string[], done: (index: number) => void, backIndex = options.length - 1): void {
-    const layer = this.add.container(0, 0).setDepth(1000);
+  protected choose(title: string, body: string, options: string[], done: (index: number) => void, backIndex = options.length - 1, extra: { start?: number; card?: CardLook } = {}): void {
+    const layer = this.add.container(0, 0).setDepth(1000), { card } = extra;
+    const pop = this.add.container(0, 0);
     const text = label(this, W / 2, 0, body, 30);
-    const h = 310 + text.height, w = Math.max(860, options.length * 330 + 80, text.width + 100);
+    const h = 310 + text.height, sides = card ? 2 * HERO_W : 0;
+    const w = Math.max(860, options.length * 330 + 80 + sides, text.width + 100 + sides, card ? title.length * 36 + 120 : 0);
     const top = H / 2 - h / 2;
-    layer.add([
-      this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.55).setInteractive(),
-      panel(this, W / 2, H / 2, w, h, C.panel, C.gold),
-      label(this, W / 2, top + 58, title, 44, C.gold),
+    layer.add([this.add.rectangle(W / 2, H / 2, W, H, 0x000000, card ? 0.68 : 0.55).setInteractive(), pop]);
+    if (card) { dressCard(this, pop, W / 2, H / 2, w, h, title, card); popIn(this, pop, W / 2, H / 2); }
+    else pop.add([panel(this, W / 2, H / 2, w, h, C.panel, C.gold), label(this, W / 2, top + 58, title, 44, C.gold)]);
+    pop.add([
       text.setY(top + 104 + text.height / 2),
       this.hints(W / 2, H / 2 + h / 2 - 46, dialogHints).root,
     ]);
-    let index = 0;
+    let index = extra.start ?? 0;
     const boxes = options.map((option, i) => {
       const x = W / 2 + (i - (options.length - 1) / 2) * 330;
       const box = this.add.rectangle(x, H / 2 + h / 2 - 122, 300, 66, C.panelLight).setInteractive({ useHandCursor: true });
       box.on('pointerover', () => { index = i; paint(); }).on('pointerdown', () => finish(i));
-      layer.add([box, label(this, x, H / 2 + h / 2 - 124, option, 30)]);
+      pop.add([box, label(this, x, H / 2 + h / 2 - 124, option, 30)]);
       return box;
     });
     const paint = () => boxes.forEach((b, i) => b.setFillStyle(i === index ? 0x9c4a1c : C.panelLight).setStrokeStyle(i === index ? 5 : 0, C.gold));

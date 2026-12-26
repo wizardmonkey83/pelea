@@ -16,6 +16,10 @@ export function terrainOf(biome: Biome): Terrain {
 export interface Seat { animal: Animal; human: 0 | 1 | null; skill: Skill }
 export interface MatchSetup { seats: Seat[]; biome: Biome; stop?: number }
 
+/** Each biome plays its tunes in a different key. */
+const KEYS: Record<Biome['id'], number> = { savanna: 0, tundra: 3, jungle: -2, desert: -4 };
+export const keyOf = (biome: Biome): number => KEYS[biome.id];
+
 export const animalById = (id: Animal['id']): Animal => ANIMALS.find((a) => a.id === id)!;
 export const biomeById = (id: Biome['id']): Biome => BIOMES.find((b) => b.id === id)!;
 export const isDuo = (seats: Seat[]): boolean => seats.filter((s) => s.human !== null).length === 2;

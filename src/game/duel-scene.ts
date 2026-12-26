@@ -7,8 +7,9 @@ import { pads, seats as padSeats } from './controllers.ts';
 import { SPELL, quitHint } from './controls.ts';
 import { keyMove, padMove, type Move } from './player-input.ts';
 import { clearStop } from './save.ts';
+import { duckMusic, playMusic } from './music.ts';
 import { play } from './sfx.ts';
-import { isDuo, shared, type MatchSetup } from './state.ts';
+import { isDuo, keyOf, shared, type MatchSetup } from './state.ts';
 import { C, H, W, button, hex, label, panel } from './theme.ts';
 
 const LOCK_MS = 900;
@@ -35,6 +36,7 @@ export class DuelScene extends BaseScene {
   private totals: Phaser.GameObjects.Text[] = [];
   private lists: Phaser.GameObjects.Text[] = [];
   private boards: Phaser.GameObjects.Rectangle[] = [];
+  private faces: Phaser.GameObjects.Image[] = [];
   private notes: Phaser.GameObjects.Text[] = [];
   private flag: Phaser.GameObjects.Container | null = null;
 
@@ -46,14 +48,15 @@ export class DuelScene extends BaseScene {
     const { seats, mode, biome } = this.setup;
     this.duo = isDuo(seats);
     padSeats.begin(this.duo, pads().map((p) => p.index));
-    this.hands = []; this.totals = []; this.lists = []; this.boards = []; this.notes = []; this.flag = null; this.playing = false; this.lastBeep = 0;
+    this.hands = []; this.totals = []; this.lists = []; this.boards = []; this.faces = []; this.notes = []; this.flag = null; this.playing = false; this.lastBeep = 0;
     this.duel = new Duel(shared.lex, mode, Math.random, biome.twist);
     addBackdrop(this, biome);
+    playMusic('battle', keyOf(biome));
     seats.forEach(({ animal }, i) => {
       panel(this, X[i], 126, 880, 212, animal.dark, animal.colour);
       // Claimed words sit on a see-through board so the landscape still shows.
       this.boards.push(this.add.rectangle(X[i], 244, 620, 10, C.ink, 0.6).setOrigin(0.5, 0).setVisible(false));
-      this.add.image(X[i] + (i ? 330 : -330), 130, animal.id).setScale(8).setFlipX(i === 1);
+      this.faces.push(this.add.image(X[i] + (i ? 330 : -330), 130, animal.id).setScale(8).setFlipX(i === 1));
       label(this, X[i], 80, this.duo ? `Player ${i + 1}: ${animal.name}` : i ? animal.name : `${animal.name} (you)`, 38);
       this.totals.push(label(this, X[i], 156, '0', 88, C.gold));
       this.notes.push(label(this, X[i], 690, '', 32, C.gold).setStroke(hex(C.ink), 8));
@@ -177,11 +180,20 @@ export class DuelScene extends BaseScene {
     const { word } = hand;
     const result = this.duel.submit(player, word, this.now);
     if (result === 'claimed') { hand.clear(); play('good'); this.claimed(player); return; }
-    play('bad'); hand.lock(LOCK_MS);
+    play('bad'); hand.lock(LOCK_MS); this.react(player, false);
     this.notes[player].setText(`${word.toUpperCase()} ${PROBLEM[result]}`);
   }
 
+  /** The player's animal jumps for a claimed word and shakes its head at a bad one. */
+  private react(player: number, good: boolean): void {
+    const face = this.faces[player], x = X[player] + (player ? 330 : -330);
+    this.tweens.killTweensOf(face); face.setPosition(x, 130);
+    this.tweens.add(good ? { targets: face, y: 92, duration: 120, yoyo: true, repeat: 1, ease: 'Quad.easeOut' }
+      : { targets: face, x: { from: x - 12, to: x + 12 }, duration: 55, yoyo: true, repeat: 3, onComplete: () => face.setX(x) });
+  }
+
   private claimed(player: number): void {
+    this.react(player, true);
     const { word, score } = this.duel.claims.at(-1)!;
     this.notes[player].setText(this.setup.mode === 'last' ? `${word.toUpperCase()}!` : `${word.toUpperCase()}  +${score}`);
     if (this.setup.mode === 'last') { this.notes[1 - player].setText(this.duo || player === 1 ? 'Your turn!' : 'Thinking...'); if (player === 0) this.planAi(); }
@@ -221,11 +233,13 @@ export class DuelScene extends BaseScene {
     const used = new Set(this.duel.claims.map((c) => c.word));
     const missed = shared.lex.solve(rack).find((c) => c.tier <= 4 && c.word.length > 2 && !used.has(c.word));
     const title = winner === null ? "It's a draw!" : !this.duo && won ? 'You win!' : `${seats[winner].animal.name} wins${this.duo ? '!' : ''}`;
-    play(won || this.duo ? 'win' : 'lose');
+    const mood = (i: number) => ({ key: seats[i].animal.id, mood: winner === null ? 'calm' as const : winner === i ? 'happy' as const : 'sad' as const });
+    duckMusic(1100); play(won || this.duo ? 'win' : 'lose');
     const score = mode === 'last' ? `Rounds: ${rounds[0]} - ${rounds[1]}` : `${totals[0]} - ${totals[1]}`;
     const next = stop !== undefined && won;
     // A short pause stops a late button press from skipping the result.
     this.time.delayedCall(700, () => this.choose(title, `${score}${missed ? `\nNobody found ${missed.word.toUpperCase()}` : ''}`, next ? ['Onward!'] : ['Rematch', 'Menu'],
-      (i) => (!next && i === 0 ? this.scene.restart(this.setup) : this.scene.start('menu'))));
+      (i) => (!next && i === 0 ? this.scene.restart(this.setup) : this.scene.start('menu')), undefined,
+      { card: { tone: winner === null ? 'draw' : won || this.duo ? 'win' : 'lose', left: mood(0), right: mood(1) } }));
   }
 }

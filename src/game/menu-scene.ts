@@ -10,6 +10,7 @@ import { seats as padSeats } from './controllers.ts';
 import { chip } from './hints.ts';
 import { DUEL_NAMES, type DuelSetup } from './duel-scene.ts';
 import { cleared, dailyBest, today } from './save.ts';
+import { musicOn, playMusic, toggleMusic } from './music.ts';
 import { isMuted, play, toggleMute } from './sfx.ts';
 import { makeTerrain } from './sprites.ts';
 import { animalById, biomeById, makeSeat, terrainOf, type MatchSetup } from './state.ts';
@@ -51,6 +52,7 @@ export class MenuScene extends BaseScene {
   create(): void {
     this.setupInput();
     padSeats.end();
+    playMusic('menu');
     if (choice.stop < 0 || choice.stop < cleared()) choice.stop = Math.min(cleared(), EXPEDITION.length - 1);
     makeTerrain(this, this.biome, terrainOf(this.biome));
     this.backdrop = ['terrain', 'scenery'].map((k) => this.add.image(W / 2, H / 2 + 50, `${k}-${this.biome.id}`).setScale(6).setAlpha(0.22));
@@ -155,11 +157,13 @@ export class MenuScene extends BaseScene {
     this.them.setTexture(other.id + (blink ? '-shut' : ''));
   }
 
-  private settings(): void {
-    this.choose('Settings', '', [`Sound: ${isMuted() ? 'Off' : 'On'}`, 'Controls', 'Back'], (i) => {
-      if (i === 0) { toggleMute(); this.settings(); }
-      if (i === 1) this.controls();
-    });
+  private settings(start = 0): void {
+    this.choose('Settings', '', [`Sounds: ${isMuted() ? 'Off' : 'On'}`, `Music: ${musicOn() ? 'On' : 'Off'}`, 'Controls', 'Back'], (i) => {
+      if (i === 0) toggleMute();
+      if (i === 1) toggleMusic();
+      if (i < 2) this.settings(i);
+      if (i === 2) this.controls();
+    }, 3, { start });
   }
 
   /** Read-only: the controls are the same for everyone. */

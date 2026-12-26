@@ -7,6 +7,12 @@ export type Palette = Record<string, string>;
 /** `lid` replaces eye whites ('w') above row `eyes` when blinking. */
 export interface Art { rows: string[]; palette: Palette; lid?: string; eyes?: number }
 
+const CROWN: Art = {
+  palette: { y: '#ffc857', Y: '#fff1a8', o: '#c9822a', r: '#e0455e' },
+  rows: ['y...y...y', 'yy.yyy.yy', 'yYyyYyyYy', 'yyryyyryy', 'ooooooooo'],
+};
+const STAR: Art = { palette: { y: '#ffc857', Y: '#fff6c8' }, rows: ['..y..', '.yYy.', 'yYYYy', '.yYy.', '..y..'] };
+
 const LION: Art = {
   lid: '#f2b23e',
   palette: {
@@ -169,7 +175,8 @@ function addCard(scene: Phaser.Scene, key: string, face: string, light: string, 
 
 export function makeSprites(scene: Phaser.Scene): void {
   for (const { id } of ANIMALS) { addArt(scene, id, CAST[id]); addArt(scene, `${id}-shut`, CAST[id], true); }
-  addArt(scene, 'berry', BERRY);
+  addArt(scene, 'berry', BERRY); addArt(scene, 'crown', CROWN); addArt(scene, 'star', STAR);
+  addArt(scene, 'pixel', { palette: { w: '#ffffff' }, rows: ['wwww', 'wwww', 'wwww', 'wwww'] });
   addCard(scene, 'card', '#fff1cf', '#ffffff', '#c79a5b');
   addCard(scene, 'card-used', '#6b5560', '#7d6672', '#4a3a48');
   addCard(scene, 'card-back', '#b04a56', '#d06a6a', '#6f2a42');
