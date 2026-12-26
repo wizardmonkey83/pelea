@@ -8,6 +8,7 @@ import { pads, seats as padSeats } from './controllers.ts';
 import { SPELL, quitHint } from './controls.ts';
 import { keyMove, padMove, type Move } from './player-input.ts';
 import { dailyBest, recordDaily, today } from './save.ts';
+import { playMusic } from './music.ts';
 import { play } from './sfx.ts';
 import { shared, type Seat } from './state.ts';
 import { C, H, W, button, label } from './theme.ts';
@@ -102,7 +103,7 @@ export class ForageScene extends SoloScene {
   create(): void {
     const [a, b] = this.d.rivals.map((s) => s.animal.name);
     this.finished = false;
-    this.frame('Forage!', `${a} and ${b} are fighting. Make a word before they finish to gather berries.`, this.d.seat.animal.dark, 'Skip');
+    this.frame('Forage!', `${a} and ${b} are fighting. Make a word before time runs out to gather berries.`, this.d.seat.animal.dark, 'Skip');
     this.add.image(W / 2 - 130, 340, this.d.rivals[0].animal.id).setScale(6);
     this.add.image(W / 2 + 130, 340, this.d.rivals[1].animal.id).setScale(6).setFlipX(true);
     this.deal(this.d.rack, this.d.lengthMs);
@@ -137,6 +138,7 @@ export class DailyScene extends SoloScene {
     padSeats.begin(false, pads().map((p) => p.index));
     this.date = today();
     this.rng = makeRng(Number(this.date.replaceAll('-', '')));
+    playMusic('map');
     this.round = 0; this.total = 0; this.possible = 0; this.log = [];
     this.frame('Daily Five', `${this.date}   One word for each of five racks. Aim high!`, 0x3d4a6b, 'Leave');
     this.logText = label(this, W / 2, 340, '', 30);
@@ -160,7 +162,8 @@ export class DailyScene extends SoloScene {
     const before = dailyBest(this.date), record = recordDaily(this.date, this.total);
     play('win');
     this.choose(`${this.total} points`, `${Math.round((100 * this.total) / this.possible)}% of the best possible score\n${record ? 'Your best today!' : `Your best today: ${before}`}`,
-      ['Try again', 'Menu'], (i) => (i === 0 ? this.scene.restart() : this.scene.start('menu')));
+      ['Try again', 'Menu'], (i) => (i === 0 ? this.scene.restart() : this.scene.start('menu')), undefined,
+      { card: { tone: record ? 'win' : 'draw', left: { key: 'toucan', mood: record ? 'happy' : 'calm' }, right: { key: 'penguin', mood: record ? 'happy' : 'calm' } } });
   }
   protected onQuit(): void {
     if (this.dialog) return;

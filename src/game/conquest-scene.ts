@@ -12,17 +12,20 @@ import type { BattleData } from './battle-scene.ts';
 import { pads, seats as padSeats } from './controllers.ts';
 import { mapHints } from './controls.ts';
 import { clearStop } from './save.ts';
+import { duckMusic, playMusic } from './music.ts';
 import { play } from './sfx.ts';
 import type { ForageData } from './solo-scene.ts';
 import { makeTerrain } from './sprites.ts';
-import { isDuo, shared, terrainOf, type MatchSetup, type Seat } from './state.ts';
+import { isDuo, keyOf, shared, terrainOf, type MatchSetup, type Seat } from './state.ts';
 import { C, H, W, button, hex, label, panel } from './theme.ts';
 
 const SCALE = 5;
 const LEFT = (W - MAP_W * SCALE) / 2;
 const TOP = 138;
-const FORAGE_MIN_MS = 6000;
-const FORAGE_MAX_MS = 30_000;
+/** Foraging lasts a while longer than the fight itself, so there is time to find a good word. */
+const FORAGE_EXTRA_MS = 10_000;
+const FORAGE_MIN_MS = 20_000;
+const FORAGE_MAX_MS = 45_000;
 
 export class ConquestScene extends BaseScene {
   private setup!: MatchSetup;
@@ -50,6 +53,7 @@ export class ConquestScene extends BaseScene {
   create(): void {
     this.setupInput();
     const { biome } = this.setup;
+    playMusic('map', keyOf(biome));
     const terrain = (this.terrain = terrainOf(biome));
     makeTerrain(this, biome, terrain);
     this.seats = shuffle(this.setup.seats, Math.random);
@@ -246,13 +250,14 @@ export class ConquestScene extends BaseScene {
     const slowest = Math.max(...[a, d].map((x) => (Number.isFinite(x.timeMs) ? x.timeMs : 0)));
     const data: ForageData = {
       rivals: [this.seats[g.patches[from].owner], this.seats[g.patches[to].owner]], seat: this.seats[this.me], rack,
-      lengthMs: Math.min(FORAGE_MAX_MS, Math.max(FORAGE_MIN_MS, slowest)),
+      lengthMs: Math.min(FORAGE_MAX_MS, Math.max(FORAGE_MIN_MS, slowest + FORAGE_EXTRA_MS)),
       done: (mine) => settle(forage(g, this.me, mine)),
     };
     this.scene.launch('forage', data);
     this.scene.pause();
   }
   private afterBattle(_result: BattleResult): void {
+    playMusic('map', keyOf(this.setup.biome));
     this.refresh();
     // A solo player who has lost every patch is out, even if rivals are still fighting.
     if (this.g.winner !== null || (!this.duo && owned(this.g, this.me).length === 0)) { this.gameOver(); return; }
@@ -263,13 +268,18 @@ export class ConquestScene extends BaseScene {
     const { winner } = this.g, { stop, biome } = this.setup;
     const won = winner === this.me;
     if (stop !== undefined && won) clearStop(stop);
-    play(won || this.duo ? 'win' : 'lose');
+    duckMusic(1100); play(won || this.duo ? 'win' : 'lose');
+    // The winner faces whoever they beat. Out early, a solo player sees who is still standing.
+    const happy = winner ?? this.g.turn, sad = won || this.duo ? this.seats.findIndex((_, i) => i !== happy) : this.me;
+    const hero = (i: number) => ({ key: this.animal(i).id, mood: i === happy ? 'happy' as const : 'sad' as const });
+    const left = this.duo ? this.me : won ? happy : sad, right = left === happy ? sad : happy;
     const shown = this.duo ? winner! : this.me;
     const best = this.g.players[shown].bestWord;
     const next = stop !== undefined && won;
     this.choose(!this.duo && won ? `${biome.name} is yours!` : winner === null ? 'You are out of animals!' : `${this.animal(winner).name} rules ${biome.name}`,
       `${this.g.round} round${this.g.round > 1 ? 's' : ''}  -  ${this.g.players[shown].words} words${best ? `  -  best: ${best.toUpperCase()}` : ''}`,
-      next ? ['Onward!'] : ['Play again', 'Menu'], (i) => (!next && i === 0 ? this.scene.restart(this.setup) : this.scene.start('menu')));
+      next ? ['Onward!'] : ['Play again', 'Menu'], (i) => (!next && i === 0 ? this.scene.restart(this.setup) : this.scene.start('menu')), undefined,
+      { card: { tone: won || this.duo ? 'win' : 'lose', left: hero(left), right: hero(right) } });
   }
 
   // ---- drawing ----

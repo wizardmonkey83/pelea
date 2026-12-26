@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { Action } from './base-scene.ts';
 import { BaseScene } from './base-scene.ts';
 import { pads, seats } from './controllers.ts';
+import { holdMusic } from './music.ts';
 import { play } from './sfx.ts';
 import { C, H, W, button, label } from './theme.ts';
 
@@ -29,6 +30,7 @@ export class PauseScene extends BaseScene {
   create(): void {
     this.setupInput();
     this.queue = []; this.openFor = 0;
+    holdMusic(true);
     this.add.rectangle(W / 2, H / 2, W, H, C.night).setInteractive();
     this.title = label(this, W / 2, 330, '', 76, C.gold);
     this.body = label(this, W / 2, 470, '', 38);
@@ -72,6 +74,7 @@ export class PauseScene extends BaseScene {
     this.left -= delta;
     this.count.setText(`${Math.max(1, Math.ceil(this.left / (COUNTDOWN_MS / 3)))}`);
     if (this.left > 0) return;
+    holdMusic(false);
     this.scene.resume(this.d.from);
     this.scene.stop();
   }
