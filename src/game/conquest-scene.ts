@@ -14,7 +14,7 @@ import { pads, seats as padSeats } from './controllers.ts';
 import { duckMusic, playMusic } from './music.ts';
 import { play } from './sfx.ts';
 import type { ForageData } from './forage-scene.ts';
-import { keyOf, shared, terrainOf, type MatchSetup, type Seat } from './state.ts';
+import { isDuo, keyOf, shared, terrainOf, type MatchSetup, type Seat } from './state.ts';
 import { C, H, W, hex, label } from './theme.ts';
 
 /** Foraging lasts a while longer than the fight itself, so there is time to find a good word. */
@@ -24,13 +24,14 @@ const FORAGE_MAX_MS = 45_000;
 
 export type Plan = Exclude<ReturnType<typeof decide>, { type: 'end' }>;
 
-/** The turns and rules of Conquest: one player against one to three rivals. How it looks is up to `ToyConquestScene`. */
+/** The turns and rules of Conquest: one player against one to three rivals, or two players on one screen. How it looks is up to `ToyConquestScene`. */
 export abstract class ConquestScene extends BaseScene {
   protected setup!: MatchSetup;
   protected g!: Conquest;
   /** In turn order, which is shuffled for each match; indexes match patch owners. */
   protected seats: Seat[] = [];
   protected terrain!: Terrain;
+  protected duo = false;
   /** Foraging is offered once per rival's turn, so big matches keep moving. */
   protected foraged = false;
   protected cursor = 0;
@@ -56,7 +57,8 @@ export abstract class ConquestScene extends BaseScene {
     playMusic('map', keyOf(biome));
     const terrain = (this.terrain = terrainOf(biome));
     this.seats = shuffle(this.setup.seats, Math.random);
-    padSeats.begin(false, pads().map((p) => p.index));
+    this.duo = isDuo(this.seats);
+    padSeats.begin(this.duo, pads().map((p) => p.index));
     this.g = newConquest(terrain.neighbours, this.seats.length, Math.random);
     this.selected = null; this.moving = null; this.busy = false; this.over = false; this.away = false; this.time.paused = false;
     this.drawMap();
@@ -97,7 +99,7 @@ export abstract class ConquestScene extends BaseScene {
   protected override onDialog(open: boolean): void { this.time.paused = open && !this.over; }
   /** A battle that has just begun notices a missing controller for itself. */
   protected override onLost(lost: number[]): void { if (!this.away) super.onLost(lost); }
-  /** The player's seat. */
+  /** The player's seat, or player 1's. */
   protected get me(): number { return this.seats.findIndex((s) => s.human === 0); }
   protected get turnSeat(): Seat { return this.seats[this.g.turn]; }
   protected animal(owner: number): Animal { return this.seats[owner].animal; }
@@ -107,8 +109,11 @@ export abstract class ConquestScene extends BaseScene {
   }
 
   // ---- input ----
-  protected onAction(a: Action, _pad: number): void {
+  protected onAction(a: Action, pad: number): void {
     if (this.away) return;
+    // Each player's controls only work on their own turn, except to pause.
+    const { human } = this.turnSeat;
+    if (this.duo && human !== null && a !== 'menu' && !padSeats.may(human, pad)) return;
     if (this.moving) { this.adjustMove(a); return; }
     if (a === 'left' || a === 'right' || a === 'up' || a === 'down') this.steer(a);
     if (a === 'ok') this.press(this.cursor);
@@ -179,7 +184,7 @@ export abstract class ConquestScene extends BaseScene {
     this.foraged = false;
     if (this.turnSeat.human !== null) {
       this.busy = false; this.cursor = owned(this.g, this.g.turn)[0];
-      this.toast('Your turn'); this.refresh(); this.autoEnd();
+      this.toast(this.duo ? `${this.turnSeat.animal.name}'s turn` : 'Your turn'); this.refresh(); this.autoEnd();
     } else {
       this.busy = true; this.toast(`${this.turnSeat.animal.name}'s turn`); this.refresh();
       this.time.delayedCall(this.pace.start, () => this.rivalStep());
@@ -238,7 +243,7 @@ export abstract class ConquestScene extends BaseScene {
       const attacker = this.animal(g.patches[from].owner).name, defender = this.animal(g.patches[to].owner).name;
       const result = resolveBattle(g, from, to, a, d);
       this.toast(helpers ? 'You earned a helper!' : result.winner === 'attacker' ? `${attacker} takes ${this.setup.biome.patches[to].name}` : `${defender} holds on`, 900);
-      this.afterBattle(result, words && { rack, words });
+      this.afterBattle(result, words && { racks: [rack], words });
     };
     if (this.foraged) { play('tick'); settle(0); return; }
     this.foraged = true;
@@ -263,16 +268,18 @@ export abstract class ConquestScene extends BaseScene {
   protected gameOver(): void {
     this.busy = true; this.over = true;
     const { winner } = this.g, { biome } = this.setup;
-    const won = winner === this.me;
-    duckMusic(1100); play(won ? 'win' : 'lose');
+    const won = winner === this.me, { duo } = this;
+    duckMusic(1100); play(won || duo ? 'win' : 'lose');
     // The winner faces whoever they beat. Out early, the player sees who is still standing.
     const happy = winner ?? this.g.turn, other = won ? this.seats.findIndex((_, i) => i !== happy) : happy;
     const hero = (i: number) => ({ key: this.animal(i).id, mood: i === happy ? 'happy' as const : 'sad' as const });
-    const { words, bestWord } = this.g.players[this.me];
-    this.choose(won ? `${biome.name} is yours!` : winner === null ? 'You are out of animals!' : `${this.animal(winner).name} rules ${biome.name}`,
-      `${this.g.round} round${this.g.round > 1 ? 's' : ''}  -  ${words} words${bestWord ? `  -  best: ${bestWord.toUpperCase()}` : ''}`,
+    const { words, bestWord } = this.g.players[this.me], rounds = `${this.g.round} round${this.g.round > 1 ? 's' : ''}`;
+    const [left, right] = duo ? [0, 1].map((h) => this.seats.findIndex((s) => s.human === h)) : [this.me, other];
+    const tally = (i: number) => `${this.animal(i).name}: ${this.g.players[i].words} words${this.g.players[i].bestWord ? `, best ${this.g.players[i].bestWord.toUpperCase()}` : ''}`;
+    this.choose(won && !duo ? `${biome.name} is yours!` : winner === null ? 'You are out of animals!' : `${this.animal(winner).name} rules ${biome.name}`,
+      duo ? `Won in ${rounds}\n${tally(left)}\n${tally(right)}` : `${rounds}  -  ${words} words${bestWord ? `  -  best: ${bestWord.toUpperCase()}` : ''}`,
       ['Play again', 'Menu'], (i) => (i === 0 ? this.scene.restart(this.setup) : this.scene.start('menu')), undefined,
-      { card: { tone: won ? 'win' : 'lose', left: hero(this.me), right: hero(other) } });
+      { card: { tone: won || duo ? 'win' : 'lose', left: hero(left), right: hero(right) } });
   }
 
   // ---- drawing ----
@@ -295,7 +302,8 @@ export abstract class ConquestScene extends BaseScene {
     const n = this.seats.length, at = n === 2 ? [110, W - 110] : n === 3 ? [110, 290, W - 110] : [110, 290, W - 290, W - 110];
     this.seats.forEach(({ animal, human }, i) => {
       const { berries, helpers } = this.g.players[i], count = owned(this.g, i).length, x = at[i];
-      const { root } = badge(this, x, 76, animal, human !== null ? 'You' : animal.name, { note: `${count} patch${count === 1 ? '' : 'es'}`, active: this.g.turn === i, flip: x > W / 2, share: berries / BASKET_SIZE });
+      const patches = `${count} patch${count === 1 ? '' : 'es'}`;
+      const { root } = badge(this, x, 76, animal, human !== null && !this.duo ? 'You' : animal.name, { note: this.duo ? `Player ${human! + 1}: ${patches}` : patches, active: this.g.turn === i, flip: x > W / 2, share: berries / BASKET_SIZE });
       root.add(this.add.image(-46, -44, 'toy-berry').setScale(0.425));
       if (helpers) root.add([this.add.circle(46, 42, 21, C.gold).setStrokeStyle(4, C.ink), label(this, 46, 41, `+${helpers}`, 24, C.ink)]);
       this.hud.add(root.setAlpha(count ? 1 : 0.4));

@@ -8,8 +8,8 @@ import {
 } from '../src/core/conquest.ts';
 import { BIOMES, MAP_W, SAVANNA, buildTerrain } from '../src/core/map.ts';
 import { makeRng } from '../src/core/rng.ts';
-import { ROPE, TUG_MS, TUG_RACK_MS, Tug } from '../src/core/tug.ts';
-import { Lexicon, canSpell, scoreWord } from '../src/core/words.ts';
+import { ROPE, TUG_MS, TUG_RACK_MS, Tug, tugScore } from '../src/core/tug.ts';
+import { Lexicon, canSpell, scoreWord, sharedLetters } from '../src/core/words.ts';
 
 const lex = new Lexicon(readFileSync('public/data/words.txt', 'utf8'));
 const ans = (score: number, timeMs = 1000, solvedAll = false): Answer => ({ word: 'x', score, timeMs, solvedAll });
@@ -37,6 +37,22 @@ describe('words', () => {
     expect(found.every((c) => c.word.length <= 4 && canSpell(c.word, 'gnirtsae') && lex.has(c.word))).toBe(true);
     expect(found[0].score).toBe(Math.max(...found.map((c) => c.score)));
   });
+  it('deals two players different letters worth the same, with an even chance', () => {
+    const rng = makeRng(9), gaps: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      const limits = [2 + (i % 7), 2 + ((i * 3) % 7)], [a, b] = lex.dealPair(rng, limits);
+      expect(scoreWord(a)).toBe(scoreWord(b));
+      expect(sharedLetters(a, b)).toBeLessThanOrEqual(4);
+      for (const rack of [a, b]) {
+        expect(rack).toHaveLength(8);
+        expect(lex.has(rack)).toBe(false);
+        expect(lex.solve(rack).some((c) => c.word.length === 8 && c.tier <= 4)).toBe(true);
+      }
+      for (const n of limits) gaps.push(Math.abs((lex.best(a, n)?.score ?? 0) - (lex.best(b, n)?.score ?? 0)));
+    }
+    expect(gaps.filter((g) => g <= 1).length / gaps.length).toBeGreaterThan(0.9);
+  });
+  it('counts shared letters once each', () => expect(sharedLetters('aabc', 'abbd')).toBe(2));
   it('counts repeated letters', () => {
     expect(canSpell('noon', 'onnoxyzq')).toBe(true);
     expect(canSpell('noon', 'onaoxyzq')).toBe(false);
@@ -180,12 +196,20 @@ describe('tug-of-war', () => {
     expect(t.submit(0, w)).toBe('claimed');
     expect(t.submit(1, w)).toBe('taken');
     expect(t.submit(1, 'qqqq')).toBe('invalid');
-    expect(t.totals).toEqual([scoreWord(w), 0]);
+    expect(t.totals).toEqual([tugScore(w), 0]);
     expect(t.timeLeft(TUG_MS - 1)).toBe(1);
     expect(t.update(TUG_MS)).toEqual(['over']);
     expect(t.winner).toBe(0);
     expect(t.submit(1, next)).toBe('over');
     expect(t.update(TUG_MS + 1)).toEqual([]);
+  });
+  it('doubles a word that uses every letter', () => {
+    const t = new Tug(lex, makeRng(4)), { word } = lex.solve(t.rack).find((c) => c.word.length === 8)!;
+    t.start(0);
+    expect(t.submit(1, word)).toBe('claimed');
+    expect(t.totals).toEqual([0, 2 * scoreWord(word)]);
+    expect(t.lead).toBe(-2 * scoreWord(word));
+    expect(tugScore(word.slice(0, 7))).toBe(scoreWord(word.slice(0, 7)));
   });
   it('ends once someone is pulled over', () => {
     const t = new Tug(lex, makeRng(2));

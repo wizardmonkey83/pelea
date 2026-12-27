@@ -154,7 +154,7 @@ export class ToyConquestScene extends ConquestScene {
   preload(): void { loadMatch(this, this.setup, 'conquest'); }
   protected override drawMap(): void {
     this.map = new ToyMap(this, this.terrain, this.setup.biome.id);
-    this.owners = []; this.skip = null; this.ticker = null; this.marching = this.marched = null;
+    this.owners = []; this.skip = null; this.ticker = null; this.anagrams = []; this.marching = this.marched = null;
     const zone = this.add.zone(0, 0, W, H).setOrigin(0);
     this.listen(zone);
     // Coming off the land, or out of the window, matters as much as reaching a new patch.
@@ -202,7 +202,7 @@ export class ToyConquestScene extends ConquestScene {
     const fit = () => film.setDisplaySize(W, H);
     film.on('created', fit).on('playing', fit); film.play();
     this.tweens.add({ targets: cover, alpha: 0, duration: 700 });
-    const name = label(this, W / 2, 190, biome.name, 120, C.gold).setStroke('#5a2418', 20), line = label(this, W / 2, 290, `You against ${this.seats.filter((s) => s.human === null).map((s) => s.animal.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}`, 46, C.cream).setStroke('#5a2418', 12);
+    const name = label(this, W / 2, 190, biome.name, 120, C.gold).setStroke('#5a2418', 20), line = label(this, W / 2, 290, this.duo ? this.setup.seats.map((s) => s.animal.name).join(' against ') : `You against ${this.seats.filter((s) => s.human === null).map((s) => s.animal.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}`, 46, C.cream).setStroke('#5a2418', 12);
     const title = this.add.container(0, 0, [name, line]).setDepth(303).setAlpha(0);
     this.tweens.add({ targets: title, alpha: 1, y: { from: 40, to: 0 }, duration: 700, delay: 700, ease: 'Quad.easeOut' });
     const timers: Phaser.Time.TimerEvent[] = [], at = (ms: number, does: () => void) => timers.push(this.time.delayedCall(ms, does));
@@ -288,10 +288,13 @@ export class ToyConquestScene extends ConquestScene {
   protected override afterBattle(r: BattleResult, duel?: Duel): void {
     if (this.turnSeat.human === null) this.news = r.winner === 'attacker' ? `${this.turnSeat.animal.name} took ${this.setup.biome.patches[this.cursor].name}` : `${this.setup.biome.patches[this.cursor].name} held on`;
     super.afterBattle(r);
-    if (duel) this.explain(duel.rack);
+    if (duel) { this.anagrams = [...duel.racks]; this.explain(); }
   }
-  /** After a duel or a free word, the word that used every letter drifts along the bottom: the most familiar with a known meaning, if there are several. */
-  private explain(rack: string): void {
+  /** After a duel or a free word, the word that used every letter drifts along the bottom: the most familiar with a known meaning, if there are several. Two players' letters hold a word each, shown one after the other. */
+  private anagrams: string[] = [];
+  private explain(): void {
+    const rack = this.anagrams.shift();
+    if (!rack) return;
     const meaning = (word: string) => shared.defs?.meaning(word) ?? '';
     const full = shared.lex.solve(rack).filter((c) => c.word.length === rack.length).sort((a, b) => Number(!meaning(a.word)) - Number(!meaning(b.word)) || a.tier - b.tier)[0];
     if (full) { this.ticker?.stop(); this.ticker = new Ticker(this, full.word, full.score, meaning(full.word), this.over ? 1050 : 210); }
@@ -337,7 +340,7 @@ export class ToyConquestScene extends ConquestScene {
     });
     this.map.tick(delta);
     this.ticker?.tick(delta);
-    if (this.ticker?.done) this.ticker = null;
+    if (this.ticker?.done) { this.ticker = null; this.explain(); }
     // The line along the bottom makes way for the move panel, and the patch names for the line.
     this.ticker?.setVisible(!this.moving);
     this.hint.setY(this.ticker ? 946 : 1036);

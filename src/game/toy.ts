@@ -58,7 +58,7 @@ let held = new Set<string>();
 
 /** Call from `preload`: fetches one match's map and animals, and drops whatever the last match had that this one does not. */
 export function loadMatch(scene: Phaser.Scene, { biome: { id: biome }, seats }: Pick<MatchSetup, 'biome' | 'seats'>, game: 'conquest' | 'tug'): void {
-  const cast = [...new Set(seats.map((s) => s.animal.id))], me = seats.filter((s) => s.human !== null).map((s) => s.animal.id),
+  const cast = [...new Set(seats.map((s) => s.animal.id))], near = seats.find((s) => s.human === 0)!.animal.id,
     // Animals won over keep their looks, so any of them may be seen from behind in your squad.
     views: View[] = game === 'tug' ? ['tug'] : ['map', 'near', 'far'];
   const images = new Map<string, string>(), key = (name: string) => `toy-${biome}-${name}`, want = (name: string) => images.set(key(name), `${biome}/${name}.webp`);
@@ -67,7 +67,7 @@ export function loadMatch(scene: Phaser.Scene, { biome: { id: biome }, seats }: 
     want('board');
     for (let k = 0; k < JOIN_STEPS; k++) {
       want(`join-${k}`);
-      for (const id of cast) want(`${me.includes(id) ? 'near' : 'far'}-${id}-${k}`);
+      for (const id of cast) want(`${id === near ? 'near' : 'far'}-${id}-${k}`);
     }
   }
   const lands = game === 'tug' ? [] : PATCHES.flatMap((i) => [...cast, 'bare'].map((id) => [i, id] as const));

@@ -26,8 +26,8 @@ Then open http://localhost:5173. `npm run build` writes a static site to `dist/`
 
 There are two games:
 
-- **Conquest:** take over a 12-patch map, one word battle at a time, against one to three computer rivals.
-- **Tug-of-war:** every word pulls the rope; get 40 points ahead to drag the other team into the pit. Play against the computer or a second player on the same screen.
+- **Conquest:** take over a 12-patch map, one word battle at a time, against one to three computer rivals or a second player on the same screen. Two players get different letters worth the same in total, so there is nothing to copy.
+- **Tug-of-war:** every word pulls the rope; get 40 points ahead to drag the other team into the pit. Using all 8 letters scores double, and the result lists everyone's words. Play against the computer or a second player on the same screen.
 
 Choose from six animals and four maps: savanna, tundra, jungle and desert.
 

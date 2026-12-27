@@ -1,10 +1,11 @@
 import type Phaser from 'phaser';
 import { NO_ANSWER } from '../core/conquest.ts';
-import { BattleScene } from './battle-scene.ts';
+import { BATTLE_MS, BattleScene } from './battle-scene.ts';
 import { CARD_INK, dressCard, popIn } from './cards.ts';
 import { Hand } from './hand.ts';
 import { Lens } from './lens.ts';
 import { play } from './sfx.ts';
+import { RACK_SIZE } from '../core/words.ts';
 import { C, H, W, button, hex, label, panel } from './theme.ts';
 import { JOIN_STEPS, Toon } from './toy.ts';
 
@@ -20,6 +21,8 @@ const BAR_W = 860;
 const LETTER_MS = 420;
 /** The row of face-down letters over the rival's squad. */
 const BACK = { x: 1090, y: 310, step: 52 };
+/** Where two players spell: each beside their own squad, player 1 below and player 2 across the gap. */
+const DESKS = [{ x: 560, word: 680, rack: 808, status: 906 }, { x: 1400, word: 200, rack: 328, status: 426 }], DESK_SIZE = 0.98;
 
 /** The battle seen from behind your own squad. The rules and timing are all inherited. */
 export class ToyBattleScene extends BattleScene {
@@ -40,15 +43,16 @@ export class ToyBattleScene extends BattleScene {
     this.join = this.cache.json.get(`toy-${biome.id}-join`) as Join; this.joined = 0;
     this.words = []; this.crews = [[], []];
     this.sides = patches.map((patch) => ({
-      patch, seat: seats[g.patches[patch].owner], answer: NO_ANSWER, done: false, strikes: 0, hand: null, shown: 0,
+      patch, seat: seats[g.patches[patch].owner], answer: NO_ANSWER, done: false, strikes: 0, hand: null, shown: 0, quitAt: -Infinity,
       status: label(this, 800, 806, '', 32).setStroke(hex(C.ink), 9).setDepth(110),
     }));
     // A rival's news appears by its own squad.
     this.sides[1].status.setPosition(480, 500);
+    if (this.duo) this.sides.forEach((s, i) => s.status.setPosition(DESKS[i].x, DESKS[i].status));
     this.ground = this.add.image(0, 0, 'toy-pixel').setOrigin(0);
     this.tops = [0, 1].map(() => this.add.image(0, 0, 'toy-pixel').setOrigin(0).setDepth(0.1));
     this.lay(0);
-    this.backs = Array.from({ length: 8 }, (_, k) => this.add.image(BACK.x + (k - 3.5) * BACK.step, BACK.y, 'toy-card-back').setScale(0.26).setDepth(40));
+    this.backs = Array.from({ length: this.duo ? 0 : RACK_SIZE }, (_, k) => this.add.image(BACK.x + (k - 3.5) * BACK.step, BACK.y, 'toy-card-back').setScale(0.26).setDepth(40));
     this.add.container(0, 0, [
       panel(this, W / 2, 62, BAR_W + 60, 104, C.panel, C.gold),
       label(this, W / 2, 42, `Battle for ${biome.patches[to].name}`, 38, C.gold),
@@ -89,8 +93,9 @@ export class ToyBattleScene extends BattleScene {
   }
 
   // ---- spelling ----
-  protected override dealHand(limit: number): Hand {
-    const hand = new Hand(this, 800, 696, 556, this.rack, limit, 1.15);
+  protected override dealHand(i: number, limit: number): Hand {
+    const desk = DESKS[i], rack = this.racks[i];
+    const hand = this.duo ? new Hand(this, desk.x, desk.rack, desk.word, rack, limit, DESK_SIZE) : new Hand(this, 800, 696, 556, rack, limit, 1.15);
     hand.root.setDepth(100);
     return hand;
   }
@@ -101,16 +106,16 @@ export class ToyBattleScene extends BattleScene {
     if (this.joined === JOIN_STEPS - 1 && this.phase === 'clash') this.crews.flat().forEach((t) => t.depth(60 - t.y));
     const up = this.phase === 'spell' ? this.risen() : 0;
     this.backs.forEach((b, k) => {
-      // The rival's word lifts out of the row letter by letter, face down.
+      // The rival's letters lift out of the row one by one, face down.
       const y = BACK.y - (k < up ? BACK.step * 0.95 : 0);
       b.y += (y - b.y) * Math.min(1, delta / 90);
     });
     this.crews.flat().forEach((t) => t.place(LENS.at));
   }
-  /** How many letters the rival has picked: steadily, until its word is ready. */
+  /** How many of the rival's letters are up. All of them rise by the time it is ready, so the length of its word stays secret. */
   private risen(): number {
-    const { answer: { word, timeMs }, done } = this.sides[1];
-    return word ? Math.floor(word.length * (done ? 1 : Math.min(1, (this.now - this.startedAt) / timeMs))) : 0;
+    const { answer: { timeMs }, done } = this.sides[1];
+    return Math.floor(RACK_SIZE * (done ? 1 : Math.min(1, (this.now - this.startedAt) / Math.min(timeMs, BATTLE_MS))));
   }
 
   // ---- the fight ----

@@ -14,6 +14,13 @@ describe('controllers', () => {
     expect([one.device(0), one.device(1), one.typist]).toEqual(['keys', 'pad', 0]);
     expect([none.device(0), none.device(1), none.split]).toEqual(['left', 'right', true]);
   });
+  it('lets only the right person make each player\'s choices', () => {
+    const two = match(true, [0, 1]), one = match(true, [0]), none = match(true, []), solo = match(false, [0]);
+    expect([two.may(0, 0), two.may(0, 1), two.may(1, 1), two.may(1, -1)]).toEqual([true, false, true, true]);
+    expect([one.may(0, -1), one.may(0, 0), one.may(1, 0), one.may(1, -1)]).toEqual([true, false, true, false]);
+    expect([none.may(0, -1), none.may(1, -1)]).toEqual([true, true]);
+    expect([solo.may(0, 0), solo.may(0, -1)]).toEqual([true, true]);
+  });
   it('keeps the other player on their own controller when one drops out', () => {
     const s = match(true, [0, 1]);
     expect(s.lost([1])).toEqual([0]);

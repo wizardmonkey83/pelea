@@ -661,12 +661,26 @@ def tinted(plain, edge, top, tints):
 def dye(who): return [m if not isinstance(m, str) else None for m in who.mats] if isinstance(who, Paint) else [mat(who[0]), mat(who[1], .6, .1, 0, 0, 4)]
 
 
+def spread(mask, r):
+    """Grows a mask by r cells in every direction."""
+    out = mask.copy(); m = np.pad(mask, r); h, w = mask.shape
+    for dy in range(-r, r + 1):
+        for dx in range(-r, r + 1):
+            if dx * dx + dy * dy <= r * r + 1: out |= m[r + dy:r + dy + h, r + dx:r + dx + w]
+    return out
+
+
+GAP, RIM = 2, 3                         # Cells kept clear on each side of a border, and the width of the coloured rim.
+
+
 def territory(cells, i, tints, kit, h, foot):
     """One patch of land with its scenery, on a pivot so that it can rise."""
-    edge, top = dye(tints); mask = cells == i; line = outline(mask, -.17, 4); ctr = line.mean(0); root = pivot('land'); made = []
+    edge, top = dye(tints); mask = cells == i; root = pivot('land'); made = []
+    # An even groove runs between neighbours, so that no edge ever covers the next.
+    cut = mask & ~spread((cells >= 0) & ~mask, GAP); line = outline(cut, 0, 4); inner = outline(~spread(~cut, RIM), 0, 4); ctr = line.mean(0)
     made.append(slab(line, foot, h - .2, .14, mat(LAND['cliff'], .8, 0, 0, 0, 2.5)))
     for z in np.arange(h * .45, foot, -1.1): made.append(slab(ctr + (line - ctr) * .985, z, z + .16, .07, mat(LAND['band'], .8, 0, 0)))
-    made += [slab(ctr + (line - ctr) * 1.012, h - .3, h, .13, edge), slab(ctr + (line - ctr) * .925, h - .1, h + .05, .05, top)]
+    made += [slab(line, h - .3, h, .035, edge), slab(inner, h - .1, h + .04, .02, top)]
     z = h + .05; ys, xs = np.nonzero(mask); x0, y0 = (xs.mean() - 176) / 10, (82 - ys.mean()) / 10
     rng = np.random.default_rng(50 + i); r = 7; inner = np.zeros_like(mask); placed = []
     inner[r:-r, r:-r] = np.logical_and.reduce([mask[r + dy:mask.shape[0] - r + dy, r + dx:mask.shape[1] - r + dx] for dx, dy in ((-r, 0), (r, 0), (0, -r), (0, r), (-5, -5), (5, 5), (-5, 5), (5, -5))])

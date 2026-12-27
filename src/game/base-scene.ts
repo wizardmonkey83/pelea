@@ -12,7 +12,7 @@ export type Action = 'left' | 'right' | 'up' | 'down' | 'ok' | 'back' | 'alt' | 
 
 const KEYS: Record<string, Action> = {
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
-  Enter: 'ok', ' ': 'ok', Escape: 'back', e: 'submit', E: 'submit', p: 'menu', P: 'menu',
+  Enter: 'ok', ' ': 'ok', Escape: 'back', Backspace: 'back', e: 'submit', E: 'submit', p: 'menu', P: 'menu',
 };
 // Standard gamepad layout: A, B, X, Y, Start, d-pad.
 const BUTTONS: [number, Action][] = [[0, 'ok'], [1, 'back'], [2, 'alt'], [3, 'submit'], [9, 'menu'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']];
@@ -23,14 +23,19 @@ const STEERING: Action[] = ['left', 'right', 'up', 'down'];
 const HOW_TO: [string, string][] = [
   ['Goal', 'Take every patch on the map.'],
   ['Attack', 'Pick one of your patches, then a rival patch next to it.'],
-  ['Spell', 'Both sides get the same 8 letters, and one letter per animal. The highest score wins; ties go to the faster word. Three bad words lose the battle.'],
+  ['Spell', 'Both sides get the same 8 letters, and one letter per animal. The highest score wins; ties go to the faster word. Three bad words lose the battle. With two players, each gets different letters worth the same in total.'],
   ['Win', 'Your squad marches in, leaving one behind. Beat a bigger squad to gain recruits.'],
   ['Move', 'Pick one of your patches, then another of yours next to it. Both rest until next turn.'],
   ['End turn', 'Press E, or Y on a controller. Each of your patches grows by one animal, up to 8.'],
   ['Stampede', 'Keep winning with the same squad to earn bonus animals when your turn ends.'],
   ['Helpers', 'Words fill your basket with berries. A full basket, or an 8-letter word, earns a helper to call into battle.'],
-  ['Tug-of-war', 'Every word you claim pulls the rope, and nobody can claim it twice. Drag the other team into the pit.'],
+  ['Tug-of-war', 'Every word you claim pulls the rope, and nobody can claim it twice. Using all 8 letters scores double. Drag the other team into the pit.'],
 ];
+
+/** The words one player made, for a result card. */
+export interface WordList { head: string; words: string[] }
+/** How wide each player's list is, and how many words fit before the writing shrinks. */
+const LIST_W = 430, LIST_FULL = 24;
 
 export type PanelKind = 'settings' | 'help';
 export interface Dialog { act: (a: Action) => void; close: () => void }
@@ -47,8 +52,10 @@ export abstract class BaseScene extends Phaser.Scene {
   /** Milliseconds on this scene's clock. Unlike Phaser's `time.now`, it stands still while the scene is paused. */
   now = 0;
   private shown: Dialog | null = null;
+  /** The only player who may answer the open dialog, in a two-player match. */
+  private asked: number | null = null;
   protected get dialog(): Dialog | null { return this.shown; }
-  protected set dialog(d: Dialog | null) { this.shown = d; this.onDialog(!!d); }
+  protected set dialog(d: Dialog | null) { this.shown = d; this.asked = null; this.onDialog(!!d); }
   /** Runs the moment a dialog opens or closes. */
   protected onDialog(_open: boolean): void { /* Most scenes carry on. */ }
 
@@ -78,7 +85,7 @@ export abstract class BaseScene extends Phaser.Scene {
   }
 
   private route(action: Action, pad: number): void {
-    if (this.dialog) this.dialog.act(action);
+    if (this.dialog) { if (this.asked === null || seats.may(this.asked, pad)) this.dialog.act(action); }
     else this.onAction(action, pad);
   }
 
@@ -124,15 +131,20 @@ export abstract class BaseScene extends Phaser.Scene {
     }
   }
 
-  protected choose(title: string, body: string, options: string[], done: (index: number) => void, backIndex = options.length - 1, extra: { start?: number; card?: CardLook; /** Can be waved away with Pause or a click outside it. */ light?: boolean } = {}): void {
+  protected choose(title: string, body: string, options: string[], done: (index: number) => void, backIndex = options.length - 1, extra: { start?: number; card?: CardLook; /** Shown side by side under the text. */ lists?: WordList[]; /** Can be waved away with Pause or a click outside it. */ light?: boolean; /** In a two-player match, the player this is for. */ player?: number } = {}): void {
     const layer = this.add.container(0, 0).setDepth(1000), { card } = extra;
     const pop = this.add.container(0, 0);
     // A result is dark on cream, and a short score is written large.
     const tile = !!card, [first, ...rest] = body.split('\n'), big = tile && first.length < 12;
     const score = big ? label(this, W / 2, 0, first, 64, CARD_INK) : null;
     const text = label(this, W / 2, 0, big ? rest.join('\n') : body, 30, tile ? CARD_INK : C.cream);
-    const h = 310 + text.height + (big ? 60 : 0) - (tile ? 40 : 0), sides = card ? 2 * HERO_W : 0;
-    const w = Math.max(860, options.length * 330 + 80 + sides, text.width + 100 + sides, card ? title.length * 36 + 120 : 0);
+    const lists = (extra.lists ?? []).map(({ head, words }, i) => {
+      const x = W / 2 + (i ? 1 : -1) * (LIST_W / 2 + 15), size = words.length > LIST_FULL ? 24 : 27;
+      return { head: label(this, x, 0, head, 32, 0x9c4a1c), body: label(this, x, 0, words.join('   ') || 'no words', size, CARD_INK).setWordWrapWidth(LIST_W) };
+    });
+    const listed = lists.length ? 62 + Math.max(...lists.map((l) => l.body.height)) : 0;
+    const h = 310 + text.height + listed + (big ? 60 : 0) - (tile ? 40 : 0), sides = card ? 2 * HERO_W : 0;
+    const w = Math.max(860, options.length * 330 + 80 + sides, Math.max(text.width, lists.length * (LIST_W + 30)) + 100 + sides, card ? title.length * 36 + 120 : 0);
     const top = H / 2 - h / 2;
     const shade = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, card ? 0.68 : 0.55).setInteractive();
     if (extra.light) shade.on('pointerdown', (p: Phaser.Input.Pointer) => { if (Math.abs(p.x - W / 2) > w / 2 || Math.abs(p.y - H / 2) > h / 2) finish(backIndex); });
@@ -140,6 +152,10 @@ export abstract class BaseScene extends Phaser.Scene {
     if (card) { dressCard(this, pop, W / 2, H / 2, w, h, title, card); popIn(this, pop, W / 2, H / 2); }
     else pop.add([panel(this, W / 2, H / 2, w, h, C.panel, C.gold), label(this, W / 2, top + 58, title, 44, C.gold)]);
     pop.add(text.setY(top + (big ? 164 : 104) + text.height / 2));
+    for (const { head, body: made } of lists) {
+      const y = text.y + text.height / 2 + 34;
+      pop.add([head.setY(y), made.setY(y + 24 + made.height / 2)]);
+    }
     if (score) pop.add(score.setY(top + 118));
     const foot = H / 2 + h / 2 - (tile ? 82 : 122);
     let index = extra.start ?? 0;
@@ -162,6 +178,7 @@ export abstract class BaseScene extends Phaser.Scene {
         if (a === 'back' || (a === 'menu' && extra.light)) finish(backIndex);
       },
     };
+    this.asked = extra.player ?? null;
     paint();
   }
 

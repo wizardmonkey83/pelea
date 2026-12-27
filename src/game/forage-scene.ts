@@ -95,7 +95,7 @@ export class ForageScene extends BaseScene {
     if (!this.hand.enabled) return;
     if (letter) this.hand.type(letter);
     else if (action === 'submit') this.submit();
-    else if (action) this.hand.apply(action);
+    else if (action && action !== 'quit') this.hand.apply(action);
   }
   private submit(): void {
     const { ready, word } = this.hand;
