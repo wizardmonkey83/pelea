@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
-import { HERO_W, dressCard, popIn, type CardLook } from './cards.ts';
-import { pads, seats, type Device } from './controllers.ts';
-import { dialogHints, type Hint } from './controls.ts';
-import { HintBar } from './hints.ts';
-import { C, H, W, label, panel } from './theme.ts';
-import { play } from './sfx.ts';
+import { CARD_INK, HERO_W, dressCard, popIn, type CardLook } from './cards.ts';
+import { pads, seats } from './controllers.ts';
+import { CONTROLS } from './controls.ts';
+import { chip } from './hints.ts';
+import { C, H, PILL, W, button, label, panel, pill } from './theme.ts';
+import { isMuted, play, toggleMute } from './sfx.ts';
+import { ICONS } from './toy.ts';
+import { musicOn, toggleMusic } from './music.ts';
 
 export type Action = 'left' | 'right' | 'up' | 'down' | 'ok' | 'back' | 'alt' | 'submit' | 'menu';
 
@@ -17,13 +19,26 @@ const BUTTONS: [number, Action][] = [[0, 'ok'], [1, 'back'], [2, 'alt'], [3, 'su
 
 const STEERING: Action[] = ['left', 'right', 'up', 'down'];
 
+/** A heading, then a line or two about it. */
+const HOW_TO: [string, string][] = [
+  ['Goal', 'Take every patch on the map.'],
+  ['Attack', 'Pick one of your patches, then a rival patch next to it.'],
+  ['Spell', 'Both sides get the same 8 letters, and one letter per animal. The highest score wins; ties go to the faster word. Three bad words lose the battle.'],
+  ['Win', 'Your squad marches in, leaving one behind. Beat a bigger squad to gain recruits.'],
+  ['Move', 'Pick one of your patches, then another of yours next to it. Both rest until next turn.'],
+  ['End turn', 'Press E, or Y on a controller. Each of your patches grows by one animal, up to 8.'],
+  ['Stampede', 'Keep winning with the same squad to earn bonus animals when your turn ends.'],
+  ['Helpers', 'Words fill your basket with berries. A full basket, or an 8-letter word, earns a helper to call into battle.'],
+  ['Tug-of-war', 'Every word you claim pulls the rope, and nobody can claim it twice. Drag the other team into the pit.'],
+];
+
+export type PanelKind = 'settings' | 'help';
 export interface Dialog { act: (a: Action) => void; close: () => void }
 
 /** Shared keyboard and controller handling, plus a simple choice dialog. */
 export abstract class BaseScene extends Phaser.Scene {
   private held = new Map<number, Map<Action, number>>();
   private fresh = true;
-  private bars: HintBar[] = [];
   private polledAt = 0;
   private skipped = 0;
   private resumed = false;
@@ -31,7 +46,11 @@ export abstract class BaseScene extends Phaser.Scene {
   protected joins = true;
   /** Milliseconds on this scene's clock. Unlike Phaser's `time.now`, it stands still while the scene is paused. */
   now = 0;
-  protected dialog: Dialog | null = null;
+  private shown: Dialog | null = null;
+  protected get dialog(): Dialog | null { return this.shown; }
+  protected set dialog(d: Dialog | null) { this.shown = d; this.onDialog(!!d); }
+  /** Runs the moment a dialog opens or closes. */
+  protected onDialog(_open: boolean): void { /* Most scenes carry on. */ }
 
   /** `pad` is the controller's browser index, or -1 for keyboard. */
   protected abstract onAction(action: Action, pad: number): void;
@@ -39,7 +58,7 @@ export abstract class BaseScene extends Phaser.Scene {
   protected onKey(_e: KeyboardEvent): boolean { return false; }
 
   protected setupInput(): void {
-    this.dialog = null; this.fresh = true; this.held.clear(); this.bars = []; this.resumed = false;
+    this.dialog = null; this.fresh = true; this.held.clear(); this.resumed = false;
     // Read keys from the window: Phaser replays its queue when several arrive in one frame, doubling letters.
     const onKeyDown = (e: KeyboardEvent) => {
       if (!this.scene.isActive()) return;
@@ -61,13 +80,6 @@ export abstract class BaseScene extends Phaser.Scene {
   private route(action: Action, pad: number): void {
     if (this.dialog) this.dialog.act(action);
     else this.onAction(action, pad);
-  }
-
-  /** Button prompts that follow whichever device is in use. */
-  protected hints(x: number, y: number, read: (d: Device) => Hint[], size = 24, device = (): Device => seats.latest(pads().map((p) => p.index)), align: 'centre' | 'left' = 'centre'): HintBar {
-    const bar = new HintBar(this, x, y, () => { const d = device(); return { hints: read(d), pad: d === 'pad' }; }, size, align);
-    this.bars.push(bar);
-    return bar;
   }
 
   /** A player's controller has gone: stop everything until they are ready. */
@@ -110,33 +122,36 @@ export abstract class BaseScene extends Phaser.Scene {
       seats.use(slot);
       this.route(a, slot);
     }
-    this.bars = this.bars.filter((b) => b.root.active);
-    this.bars.forEach((b) => b.refresh());
   }
 
-  protected choose(title: string, body: string, options: string[], done: (index: number) => void, backIndex = options.length - 1, extra: { start?: number; card?: CardLook } = {}): void {
+  protected choose(title: string, body: string, options: string[], done: (index: number) => void, backIndex = options.length - 1, extra: { start?: number; card?: CardLook; /** Can be waved away with Pause or a click outside it. */ light?: boolean } = {}): void {
     const layer = this.add.container(0, 0).setDepth(1000), { card } = extra;
     const pop = this.add.container(0, 0);
-    const text = label(this, W / 2, 0, body, 30);
-    const h = 310 + text.height, sides = card ? 2 * HERO_W : 0;
+    // A result is dark on cream, and a short score is written large.
+    const tile = !!card, [first, ...rest] = body.split('\n'), big = tile && first.length < 12;
+    const score = big ? label(this, W / 2, 0, first, 64, CARD_INK) : null;
+    const text = label(this, W / 2, 0, big ? rest.join('\n') : body, 30, tile ? CARD_INK : C.cream);
+    const h = 310 + text.height + (big ? 60 : 0) - (tile ? 40 : 0), sides = card ? 2 * HERO_W : 0;
     const w = Math.max(860, options.length * 330 + 80 + sides, text.width + 100 + sides, card ? title.length * 36 + 120 : 0);
     const top = H / 2 - h / 2;
-    layer.add([this.add.rectangle(W / 2, H / 2, W, H, 0x000000, card ? 0.68 : 0.55).setInteractive(), pop]);
+    const shade = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, card ? 0.68 : 0.55).setInteractive();
+    if (extra.light) shade.on('pointerdown', (p: Phaser.Input.Pointer) => { if (Math.abs(p.x - W / 2) > w / 2 || Math.abs(p.y - H / 2) > h / 2) finish(backIndex); });
+    layer.add([shade, pop]);
     if (card) { dressCard(this, pop, W / 2, H / 2, w, h, title, card); popIn(this, pop, W / 2, H / 2); }
     else pop.add([panel(this, W / 2, H / 2, w, h, C.panel, C.gold), label(this, W / 2, top + 58, title, 44, C.gold)]);
-    pop.add([
-      text.setY(top + 104 + text.height / 2),
-      this.hints(W / 2, H / 2 + h / 2 - 46, dialogHints).root,
-    ]);
+    pop.add(text.setY(top + (big ? 164 : 104) + text.height / 2));
+    if (score) pop.add(score.setY(top + 118));
+    const foot = H / 2 + h / 2 - (tile ? 82 : 122);
     let index = extra.start ?? 0;
-    const boxes = options.map((option, i) => {
+    const faces: Phaser.GameObjects.Graphics[] = [];
+    options.forEach((option, i) => {
       const x = W / 2 + (i - (options.length - 1) / 2) * 330;
-      const box = this.add.rectangle(x, H / 2 + h / 2 - 122, 300, 66, C.panelLight).setInteractive({ useHandCursor: true });
+      const box = this.add.rectangle(x, foot, 300, 66, C.panelLight, 0.001).setInteractive({ useHandCursor: true });
       box.on('pointerover', () => { index = i; paint(); }).on('pointerdown', () => finish(i));
-      pop.add([box, label(this, x, H / 2 + h / 2 - 124, option, 30)]);
-      return box;
+      pop.add(faces[i] = this.add.graphics({ x, y: foot }));
+      pop.add([box, label(this, x, foot - 2, option, 30)]);
     });
-    const paint = () => boxes.forEach((b, i) => b.setFillStyle(i === index ? 0x9c4a1c : C.panelLight).setStrokeStyle(i === index ? 5 : 0, C.gold));
+    const paint = () => faces.forEach((f, i) => pill(f, 300, 66, i === index ? PILL.on : PILL.off));
     const close = () => { layer.destroy(); this.dialog = null; };
     const finish = (i: number) => { close(); play('pick'); done(i); };
     this.dialog = {
@@ -144,9 +159,104 @@ export abstract class BaseScene extends Phaser.Scene {
       act: (a) => {
         if (a === 'left' || a === 'right') { index = (index + (a === 'left' ? -1 : 1) + options.length) % options.length; play('tick'); paint(); }
         if (a === 'ok') finish(index);
-        if (a === 'back') finish(backIndex);
+        if (a === 'back' || (a === 'menu' && extra.light)) finish(backIndex);
       },
     };
     paint();
+  }
+
+  /** Read-only: the controls are the same for everyone. */
+  protected showControls(after: () => void): void {
+    const cols = [150, 640, 960, 1290, 1560], top = 218;
+    const layer = this.add.container(0, 0).setDepth(1000);
+    layer.add([
+      this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.7).setInteractive(),
+      panel(this, W / 2, 536, 1740, 990, C.panel, C.gold),
+      label(this, W / 2, 96, 'Controls', 56, C.gold),
+      ...['', 'Controller', 'Keyboard', 'Shared: P1', 'Shared: P2'].map((t, i) => label(this, cols[i], 165, t, 30, C.gold, 0)),
+    ]);
+    let y = top;
+    for (const { title, rows } of CONTROLS) {
+      layer.add(label(this, cols[0], y, title, 30, 0xb9a3b5, 0));
+      y += 52;
+      for (const [action, ...devices] of rows) {
+        layer.add(label(this, cols[0], y, action, 28, C.cream, 0));
+        devices.forEach((keys, i) => { let x = cols[i + 1]; for (const k of keys) x += chip(this, layer, k, x, y, 24, i === 0) + 8; });
+        y += 52;
+      }
+      y += 14;
+    }
+    layer.add([
+      label(this, W / 2, 880, 'Two players: use a controller each, one controller (player 2) and the keyboard (player 1), or share the keyboard.', 26),
+    ]);
+    const close = () => { layer.destroy(); this.dialog = null; };
+    const back = () => { close(); play('undo'); after(); };
+    layer.add(this.add.zone(W / 2, 964, 400, 70).setInteractive({ useHandCursor: true }).on('pointerdown', back));
+    this.dialog = { close, act: (a) => { if (a === 'ok' || a === 'back' || a === 'menu') back(); } };
+  }
+
+  /** Closed with Back, Pause, a click outside, or the corner icon that opened it. */
+  protected settings(start = 0): void {
+    this.choose('Settings', '', [`Sounds: ${isMuted() ? 'Off' : 'On'}`, `Music: ${musicOn() ? 'On' : 'Off'}`, 'Controls'], (i) => {
+      if (i < 0) { this.panelClosed(); return; }
+      if (i === 0) toggleMute();
+      if (i === 1) toggleMusic();
+      if (i < 2) this.settings(i);
+      if (i === 2) this.showControls(() => this.settings());
+    }, -1, { start, light: true });
+  }
+
+  protected help(): void {
+    const layer = this.add.container(0, 0).setDepth(1000), wide = 1480, tall = 960, left = (W - wide) / 2, top = (H - tall) / 2;
+    const close = () => { layer.destroy(); this.dialog = null; }, done = () => { close(); play('undo'); this.panelClosed(); };
+    const outside = (p: Phaser.Input.Pointer) => { if (Math.abs(p.x - W / 2) > wide / 2 || Math.abs(p.y - H / 2) > tall / 2) done(); };
+    layer.add([
+      this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.7).setInteractive().on('pointerdown', outside),
+      panel(this, W / 2, H / 2, wide, tall, C.panel, C.gold), label(this, W / 2, top + 64, 'How to play', 52, C.gold),
+    ]);
+    const rows = HOW_TO.map(([head, text]) => ({ head: label(this, left + 70, 0, head, 34, C.gold, 0), text: label(this, left + 320, 0, text, 28, C.cream, 0).setWordWrapWidth(wide - 390).setLineSpacing(4) }));
+    // Share out whatever room the words leave, with a thin line between rows.
+    const from = top + 118, room = tall - 118 - 118, gap = (room - rows.reduce((n, r) => n + r.text.height, 0)) / rows.length;
+    let y = from;
+    rows.forEach(({ head, text }, i) => {
+      const h = text.height + gap;
+      if (i) layer.add(this.add.rectangle(W / 2, y, wide - 140, 2, C.cream, 0.14));
+      layer.add([head.setY(y + h / 2), text.setY(y + h / 2)]);
+      y += h;
+    });
+    layer.add(button(this, W / 2, top + tall - 62, 260, 'Got it', done));
+    this.dialog = { close, act: (a) => { if (a === 'ok' || a === 'back' || a === 'menu') done(); } };
+  }
+
+  // ---- corner icons ----
+  /** Which corner panel is showing. */
+  protected openPanel: PanelKind | null = null;
+  protected corners: { kind: PanelKind; img: Phaser.GameObjects.Image }[] = [];
+  /** The icon a keyboard or controller has stepped to. */
+  private pointed: PanelKind | null = null;
+  protected addCorners(): void {
+    this.openPanel = null; this.pointed = null;
+    this.corners = (['settings', 'help'] as const).map((kind) => {
+      // Above the dialogs, so that the same icon closes what it opened.
+      const img = this.add.image(kind === 'settings' ? 84 : W - 84, H - 84, ICONS[kind]).setDepth(1100).setInteractive({ useHandCursor: true });
+      img.on('pointerdown', () => this.togglePanel(kind)).on('pointerover', () => img.setScale(1.1)).on('pointerout', () => this.pointCorner(this.pointed));
+      return { kind, img };
+    });
+  }
+  protected pointCorner(kind: PanelKind | null): void {
+    this.pointed = kind;
+    this.corners.forEach(({ kind: k, img }) => img.setTexture(ICONS[k] + (this.openPanel === k || kind === k ? '-on' : '')).setScale(kind === k ? 1.15 : 1));
+  }
+  protected panelClosed(): void { this.openPanel = null; this.pointCorner(this.pointed); }
+  /** Whether a corner panel may open just now. */
+  protected get free(): boolean { return !this.dialog; }
+  /** Opens a panel, closes it if it was already open, or swaps one for the other. */
+  protected togglePanel(kind: PanelKind): void {
+    const was = this.openPanel;
+    if (was) { this.dialog?.close(); this.panelClosed(); play('undo'); if (was === kind) return; }
+    if (!this.free) return;
+    if (!was) play('pick');
+    this.openPanel = kind; this.pointCorner(this.pointed);
+    if (kind === 'settings') this.settings(); else this.help();
   }
 }

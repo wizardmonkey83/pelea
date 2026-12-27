@@ -1,9 +1,8 @@
 import { makeRng } from './rng.ts';
 
 export interface PatchSeed { name: string; x: number; y: number }
-export type Twist = 'heat' | 'freeze' | 'long' | 'storm';
 export interface Biome {
-  id: 'savanna' | 'tundra' | 'jungle' | 'desert'; name: string; twist: Twist; twistName: string; twistText: string;
+  id: 'savanna' | 'tundra' | 'jungle' | 'desert'; name: string;
   seed: number; patches: PatchSeed[]; water: { x: number; y: number; r: number };
 }
 export interface Terrain {
@@ -20,7 +19,7 @@ export const MAP_H = 164;
 
 // Every biome has 12 patches, so two, three or four players can share it evenly.
 export const SAVANNA: Biome = {
-  id: 'savanna', name: 'Goldgrass Savanna', twist: 'heat', twistName: 'Heatwave', twistText: 'Words using the burning letter score double.',
+  id: 'savanna', name: 'Goldgrass Savanna',
   seed: 71, water: { x: 186, y: 84, r: 17 },
   patches: [
     { name: 'Dustwing Flats', x: 44, y: 46 },
@@ -39,7 +38,7 @@ export const SAVANNA: Biome = {
 };
 
 export const TUNDRA: Biome = {
-  id: 'tundra', name: 'Hushwind Tundra', twist: 'freeze', twistName: 'Deep Freeze', twistText: 'One letter is always frozen solid.',
+  id: 'tundra', name: 'Hushwind Tundra',
   seed: 212, water: { x: 132, y: 80, r: 17 },
   patches: [
     { name: 'Palefall', x: 50, y: 40 },
@@ -58,7 +57,7 @@ export const TUNDRA: Biome = {
 };
 
 export const JUNGLE: Biome = {
-  id: 'jungle', name: 'Tanglewild Jungle', twist: 'long', twistName: 'Overgrowth', twistText: 'Words of five letters or more score double.',
+  id: 'jungle', name: 'Tanglewild Jungle',
   seed: 355, water: { x: 226, y: 78, r: 17 },
   patches: [
     { name: 'Mosswater', x: 46, y: 52 },
@@ -77,7 +76,7 @@ export const JUNGLE: Biome = {
 };
 
 export const DESERT: Biome = {
-  id: 'desert', name: 'Emberdune Desert', twist: 'storm', twistName: 'Sandstorm', twistText: 'The wind keeps shuffling your letters.',
+  id: 'desert', name: 'Emberdune Desert',
   seed: 498, water: { x: 172, y: 78, r: 15 },
   patches: [
     { name: 'Scorpion Gap', x: 48, y: 38 },

@@ -9,11 +9,11 @@
     "desktop": "npm run build && install-electron && electron desktop --windowed",
     "preview": "vite preview",
     "test": "vitest run",
-    "words": "node scripts/build-words.ts",
+    "words": "node scripts/build-words.ts && node scripts/build-definitions.ts",
     "simulate": "node scripts/simulate.ts"
   },
   "dependencies": {
-    "@fontsource/jersey-10": "^6.0.0",
+    "@fontsource/fredoka": "^6.0.0",
     "phaser": "^3.90.0"
   },
   "devDependencies": {
@@ -23,6 +23,7 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2",
-    "wordlist-english": "^1.2.1"
+    "wordlist-english": "^1.2.1",
+    "wordnet-db": "^3.1.14"
   }
 }

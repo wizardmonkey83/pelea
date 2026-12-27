@@ -6,7 +6,6 @@ import type { HandAction } from './player-input.ts';
 import { play } from './sfx.ts';
 
 const STEP = 96;
-const SCALE = 4;
 
 /** One player's word entry: a rack of cards below, the word being built above. */
 export class Hand {
@@ -14,35 +13,34 @@ export class Hand {
   private order: number[];
   private cursor = 0;
   private lockedUntil = 0;
-  private frozen: number | null = null;
-  private hot: number | null = null;
-  private covered = false;
   private cards: { box: Phaser.GameObjects.Container; img: Phaser.GameObjects.Image }[] = [];
   private slots: { box: Phaser.GameObjects.Container; letter: Phaser.GameObjects.Text; value: Phaser.GameObjects.Text; img: Phaser.GameObjects.Image }[] = [];
-  private marker: Phaser.GameObjects.Rectangle;
+  private marker: Phaser.GameObjects.Image;
   readonly root: Phaser.GameObjects.Container;
   enabled = false;
   private scene: BaseScene;
   private rack: string;
   private limit: number;
 
-  constructor(scene: BaseScene, x: number, rackY: number, wordY: number, rack: string, limit: number, showCursor: boolean) {
+  constructor(scene: BaseScene, x: number, rackY: number, wordY: number, rack: string, limit: number, size = 1) {
+    const SCALE = 0.5 * size;
+    this.step = STEP * size;
     this.scene = scene; this.rack = rack; this.limit = limit;
     this.order = [...rack].map((_, i) => i);
     this.root = scene.add.container(0, 0);
     for (let i = 0; i < limit; i++) {
-      const sx = x + (i - (limit - 1) / 2) * STEP;
-      const img = scene.add.image(0, 0, 'slot').setScale(SCALE);
-      const letter = label(scene, 0, -8, '', 52, C.ink), value = label(scene, 27, 24, '', 20, 0x9c4a1c);
+      const sx = x + (i - (limit - 1) / 2) * this.step;
+      const img = scene.add.image(0, 0, 'toy-slot').setScale(SCALE);
+      const letter = label(scene, 0, -8 * size, '', 52 * size, C.ink), value = label(scene, 27 * size, 24 * size, '', 20 * size, 0x9c4a1c);
       const box = scene.add.container(sx, wordY, [img, letter, value]);
       img.setInteractive({ useHandCursor: true }).on('pointerdown', () => { if (this.picked[i] !== undefined && this.ready) { this.picked.splice(i, 1); play('undo'); this.paint(); } });
       this.slots.push({ box, letter, value, img });
       this.root.add(box);
     }
-    this.marker = scene.add.rectangle(0, rackY, 96, 104).setStrokeStyle(6, C.gold).setVisible(showCursor);
+    this.marker = scene.add.image(0, rackY, 'toy-marker').setScale(SCALE);
     [...rack].forEach((c, i) => {
-      const img = scene.add.image(0, 0, 'card').setScale(SCALE);
-      const box = scene.add.container(x + (i - 3.5) * STEP, rackY, [img, label(scene, 0, -8, c.toUpperCase(), 52, C.ink), label(scene, 27, 24, `${LETTER_VALUES[c]}`, 20, 0x9c4a1c)]);
+      const img = scene.add.image(0, 0, 'toy-card').setScale(SCALE);
+      const box = scene.add.container(x + (i - 3.5) * this.step, rackY, [img, label(scene, 0, -8 * size, c.toUpperCase(), 52 * size, C.ink), label(scene, 27 * size, 24 * size, `${LETTER_VALUES[c]}`, 20 * size, 0x9c4a1c)]);
       img.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.cursor = this.order.indexOf(i); this.pick(i); });
       this.cards.push({ box, img });
       this.root.add(box);
@@ -52,11 +50,7 @@ export class Hand {
     this.paint();
   }
   private homeX: number;
-
-  /** Centres the word being built somewhere other than above the rack. */
-  placeWord(x: number): void {
-    this.slots.forEach((s, i) => s.box.setX(x + (i - (this.limit - 1) / 2) * STEP));
-  }
+  private step: number;
 
   get word(): string { return this.picked.map((i) => this.rack[i]).join(''); }
   get length(): number { return this.picked.length; }
@@ -64,14 +58,13 @@ export class Hand {
 
   private pick(i: number): void {
     if (!this.ready) return;
-    if (i === this.frozen) { play('bad'); return; }
     const at = this.picked.indexOf(i);
     if (at >= 0) { this.picked.splice(at, 1); play('undo'); } else if (this.picked.length < this.limit) { this.picked.push(i); play('pick'); } else play('bad');
     this.paint();
   }
   pickAtCursor(): void { this.pick(this.order[this.cursor]); }
   type(letter: string): void {
-    const i = this.order.find((k) => this.rack[k] === letter && k !== this.frozen && !this.picked.includes(k));
+    const i = this.order.find((k) => this.rack[k] === letter && !this.picked.includes(k));
     if (i !== undefined) this.pick(i);
   }
   move(step: number): void { if (!this.enabled) return; this.cursor = (this.cursor + step + 8) % 8; play('tick'); this.paint(); }
@@ -81,15 +74,6 @@ export class Hand {
     if (!this.enabled) return;
     Phaser.Utils.Array.Shuffle(this.order); play('tick'); this.paint();
   }
-
-  /** Marks one card as frozen (unusable) or burning (worth double). */
-  mark(kind: 'freeze' | 'heat', i: number): void {
-    if (kind === 'freeze') { this.frozen = i; this.picked = this.picked.filter((k) => k !== i); } else this.hot = i;
-    this.paint();
-  }
-  /** Turns the finished word face down so a rival sharing the screen cannot read it. */
-  cover(): void { this.covered = true; this.enabled = false; this.marker.setVisible(false); this.paint(); }
-  setActive(on: boolean): void { this.enabled = on; if (!on) this.clear(); this.root.setAlpha(on ? 1 : 0.35); }
 
   /** Everything except submitting, which each scene judges for itself. */
   apply(action: Exclude<HandAction, 'submit'>): void {
@@ -110,17 +94,16 @@ export class Hand {
 
   private paint(): void {
     this.cards.forEach(({ box, img }, i) => {
-      const x = this.homeX + (this.order.indexOf(i) - 3.5) * STEP;
+      const x = this.homeX + (this.order.indexOf(i) - 3.5) * this.step;
       this.scene.tweens.add({ targets: box, x, duration: 90 });
-      const used = !this.covered && this.picked.includes(i);
-      img.setTexture(used ? 'card-used' : 'card');
-      if (i === this.frozen) img.setTint(0x6fb9ff); else if (i === this.hot) img.setTint(0xff9a4a); else img.clearTint();
-      box.setAlpha(used ? 0.5 : i === this.frozen ? 0.65 : 1);
+      const used = this.picked.includes(i);
+      img.setTexture(used ? 'toy-card-used' : 'toy-card');
+      box.setAlpha(used ? 0.5 : 1);
     });
-    this.marker.setX(this.homeX + (this.cursor - 3.5) * STEP);
+    this.marker.setX(this.homeX + (this.cursor - 3.5) * this.step);
     this.slots.forEach(({ letter, value, img }, i) => {
-      const k = this.covered ? undefined : this.picked[i];
-      img.setTexture(this.covered && i < this.picked.length ? 'card-back' : k === undefined ? 'slot' : 'card');
+      const k = this.picked[i];
+      img.setTexture(k === undefined ? 'toy-slot' : 'toy-card');
       letter.setText(k === undefined ? '' : this.rack[k].toUpperCase());
       value.setText(k === undefined ? '' : `${LETTER_VALUES[this.rack[k]]}`);
     });

@@ -55,8 +55,6 @@ export class PadSeats {
     if (this.holders[player] !== null && this.holders[player] !== undefined) return 'pad';
     return this.split ? (player === 0 ? 'left' : 'right') : 'keys';
   }
-  /** For menus, which anyone can steer. */
-  latest(connected: number[]): Device { return this.last !== null && connected.includes(this.last) ? 'pad' : 'keys'; }
 }
 
 export const seats = new PadSeats();

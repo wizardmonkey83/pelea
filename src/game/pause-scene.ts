@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { Action } from './base-scene.ts';
 import { BaseScene } from './base-scene.ts';
 import { pads, seats } from './controllers.ts';
+import { prompt } from './hints.ts';
 import { holdMusic } from './music.ts';
 import { play } from './sfx.ts';
 import { C, H, W, button, label } from './theme.ts';
@@ -36,8 +37,8 @@ export class PauseScene extends BaseScene {
     this.body = label(this, W / 2, 470, '', 38);
     this.count = label(this, W / 2, 620, '', 150, C.gold);
     this.prompt = this.add.container(0, 0, [
-      this.hints(W / 2, 640, () => [[['A'], 'Carry on with a controller']], 34, () => 'pad').root,
-      this.hints(W / 2, 730, () => [[['Enter'], 'Carry on with the keyboard']], 34, () => 'keys').root,
+      prompt(this, W / 2, 640, 'A', 'Carry on with a controller', 34, true),
+      prompt(this, W / 2, 730, 'Enter', 'Carry on with the keyboard', 34, false),
       button(this, W / 2, 850, 340, 'Use keyboard', () => this.useKeyboard()),
     ]);
     play('bad');
@@ -75,7 +76,7 @@ export class PauseScene extends BaseScene {
     this.count.setText(`${Math.max(1, Math.ceil(this.left / (COUNTDOWN_MS / 3)))}`);
     if (this.left > 0) return;
     holdMusic(false);
-    this.scene.resume(this.d.from);
+    if (this.scene.isPaused(this.d.from)) this.scene.resume(this.d.from);
     this.scene.stop();
   }
 }

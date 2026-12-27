@@ -13,7 +13,8 @@ const HOME = 'app://pelea/';
 if (process.env.PELEA_SAVE) app.setPath('userData', process.env.PELEA_SAVE);
 // A controller press does not count as a click, so without this the game would start silent.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+// Without "stream" the opening films fail to play.
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
 function open() {
   const win = new BrowserWindow({
