@@ -3,6 +3,7 @@ import { audio, noise } from './sfx.ts';
 import { TUNES, hertz, midi, triad, type Tune, type TuneName } from './tunes.ts';
 
 const AHEAD_S = 0.3;
+const CLIP_VOLUME = 0.5;
 interface Player { id: string; tune: Tune; shift: number; bus: GainNode; step: number; next: number }
 
 let wanted: { name: TuneName; shift: number } | null = null;
@@ -19,6 +20,18 @@ export function duckMusic(ms: number): void {
   if (!player) return;
   const { gain } = player.bus, now = player.bus.context.currentTime;
   gain.cancelScheduledValues(now); gain.setTargetAtTime(0.25, now, 0.04); gain.setTargetAtTime(1, now + ms / 1000, 0.4);
+}
+
+/** Plays a recording in place of the music. Returns a function that fades it out early. */
+export function playClip(data: ArrayBuffer): () => void {
+  const ctx = audio();
+  if (!ctx || !musicOn()) return () => undefined;
+  const gain = ctx.createGain(), src = ctx.createBufferSource(), began = ctx.currentTime;
+  let over = false;
+  gain.gain.value = CLIP_VOLUME; src.connect(gain).connect(ctx.destination);
+  // Decoding takes a moment, so join the recording where the picture has got to.
+  void ctx.decodeAudioData(data.slice(0)).then((buffer) => { if (!over) { src.buffer = buffer; src.start(0, Math.max(0, ctx.currentTime - began)); } }).catch(() => undefined);
+  return () => { if (over) return; over = true; gain.gain.setTargetAtTime(0, ctx.currentTime, 0.1); setTimeout(() => gain.disconnect(), 900); };
 }
 
 function stop(): void {
