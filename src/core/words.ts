@@ -6,12 +6,22 @@ export const RACK_SIZE = 8;
 
 /** Words up to this tier are familiar enough to base a rack on. */
 const RACK_TIER = 4;
+/** Words up to this tier are ones a player could be expected to know. */
+export const FAIR_TIER = 5;
+/** How many partners to weigh up for a rack, and the most letters the two may share. */
+const PARTNERS = 24, MAX_SHARED = 4;
 export const NEVER_CHOSEN = 9;
 
 export interface Candidate { word: string; score: number; tier: number }
 
 export const scoreWord = (word: string): number =>
   [...word].reduce((sum, c) => sum + (LETTER_VALUES[c] ?? 0), 0);
+
+/** How many letters two racks have in common. */
+export function sharedLetters(a: string, b: string): number {
+  const pool = [...b];
+  return [...a].filter((c) => { const i = pool.indexOf(c); if (i >= 0) pool.splice(i, 1); return i >= 0; }).length;
+}
 
 const keyOf = (letters: Iterable<string>): string => [...letters].sort().join('');
 
@@ -62,6 +72,26 @@ export class Lexicon {
       if (this.has(rack)) continue;
       if (minWords && this.solve(word).filter((c) => c.tier <= 5).length < minWords) continue;
       return rack;
+    }
+  }
+
+  /** The best familiar word some letters can spell within a limit. */
+  best(rack: string, limit: number): Candidate | undefined { return this.solve(rack, limit).find((c) => c.tier <= FAIR_TIER); }
+
+  /**
+   * Two sets of letters worth the same in total but hiding different words, so that players on one screen have nothing to copy.
+   * Of several partners, picks the one whose best words score closest to the first's, at each squad size in the fight.
+   */
+  dealPair(rng: Rng, limits: number[]): [string, string] {
+    for (;;) {
+      const first = this.dealRack(rng), total = scoreWord(first);
+      const gap = (rack: string) => limits.reduce((sum, n) => sum + Math.abs((this.best(first, n)?.score ?? 0) - (this.best(rack, n)?.score ?? 0)), 0);
+      const partners = shuffle(this.rackWords.filter((w) => scoreWord(w) === total && sharedLetters(w, first) <= MAX_SHARED), rng).slice(0, PARTNERS);
+      if (!partners.length) continue;
+      const word = partners.map((w) => ({ w, gap: gap(w) })).sort((a, b) => a.gap - b.gap)[0].w;
+      let second: string;
+      do second = shuffle([...word], rng).join(''); while (this.has(second));
+      return [first, second];
     }
   }
 }

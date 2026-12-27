@@ -52,8 +52,7 @@ export class MenuScene extends BaseScene {
 
   private get tug(): boolean { return GAMES[choice.game].id === 'tug'; }
   private get biome(): Biome { return BIOMES[choice.biome]; }
-  /** Conquest is always one player against the computer. */
-  private get duo(): boolean { return this.tug && choice.duo; }
+  private get duo(): boolean { return choice.duo; }
 
   private rows(): Row[] {
     const wrap = (n: number, step: number, size: number) => (n + step + size) % size;
@@ -61,11 +60,11 @@ export class MenuScene extends BaseScene {
     const { tug, duo } = this;
     return [
       { name: 'Game', value: () => GAMES[choice.game].name, change: (n) => { choice.game = wrap(choice.game, n, GAMES.length); } },
-      ...(tug ? [{ name: 'Players', value: () => (duo ? '2 on this screen' : '1 vs rival'), change: () => { choice.duo = !choice.duo; } }] : []),
+      { name: 'Players', value: () => (duo ? '2 on this screen' : tug ? '1 vs rival' : '1 vs rivals'), change: () => { choice.duo = !choice.duo; } },
       // Two players cannot share an animal, so stepping onto a taken one skips past it.
       { name: duo ? 'Player 1' : 'Your animal', value: () => title(choice.animal), change: (n) => { do choice.animal = wrap(choice.animal, n, ANIMALS.length); while (choice.animal === choice.rival); } },
       { name: duo ? 'Player 2' : 'Rival', value: () => title(choice.rival), change: (n) => { do choice.rival = wrap(choice.rival, n, ANIMALS.length); while (choice.rival === choice.animal); } },
-      ...(tug ? [] : [{ name: 'How many rivals', value: () => `${choice.rivals}`, change: (n: number) => { choice.rivals = 1 + wrap(choice.rivals - 1, n, 3); } }]),
+      ...(tug || duo ? [] : [{ name: 'How many rivals', value: () => `${choice.rivals}`, change: (n: number) => { choice.rivals = 1 + wrap(choice.rivals - 1, n, 3); } }]),
       { name: 'Map', value: () => this.biome.name, change: (n) => { choice.biome = wrap(choice.biome, n, BIOMES.length); } },
       ...(duo ? [] : [{ name: 'Rival skill', value: () => SKILLS[choice.skill].name, change: (n: number) => { choice.skill = wrap(choice.skill, n, SKILLS.length); } }]),
       { name: 'Start', value: () => '', change: () => this.launch(), plain: true },
@@ -127,7 +126,7 @@ export class MenuScene extends BaseScene {
 
   private launch(): void {
     const me = ANIMALS[choice.animal], rival = ANIMALS[choice.rival], seats = [makeSeat(me, 0), makeSeat(rival, this.duo ? 1 : null, choice.skill)];
-    if (!this.tug) seats.push(...shuffle(ANIMALS.filter((a) => a !== me && a !== rival), Math.random).slice(0, choice.rivals - 1).map((a) => makeSeat(a, null, choice.skill)));
+    if (!this.tug && !this.duo) seats.push(...shuffle(ANIMALS.filter((a) => a !== me && a !== rival), Math.random).slice(0, choice.rivals - 1).map((a) => makeSeat(a, null, choice.skill)));
     this.scene.start(this.tug ? 'tug' : 'conquest', { seats, biome: this.biome } satisfies MatchSetup);
   }
 }

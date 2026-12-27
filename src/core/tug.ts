@@ -1,7 +1,7 @@
 import type { Animal, Skill } from './animals.ts';
 import { chooseWord } from './ai.ts';
 import type { Rng } from './rng.ts';
-import { canSpell, scoreWord, type Lexicon } from './words.ts';
+import { RACK_SIZE, canSpell, scoreWord, type Lexicon } from './words.ts';
 
 export const TUG_MS = 90_000;
 export const TUG_RACK_MS = 20_000;
@@ -11,6 +11,10 @@ export const ROPE = 40;
 export type ClaimResult = 'claimed' | 'taken' | 'invalid' | 'over';
 export type TugEvent = 'rack' | 'over';
 export interface Claim { word: string; score: number; player: number }
+
+/** A word that uses every letter counts double. */
+export const isAnagram = (word: string): boolean => word.length === RACK_SIZE;
+export const tugScore = (word: string): number => scoreWord(word) * (isAnagram(word) ? 2 : 1);
 
 /** Tug-of-war on one shared rack, where each word belongs to whoever claims it first. */
 export class Tug {
@@ -49,7 +53,7 @@ export class Tug {
     if (!canSpell(word, this.rack) || !this.lex.has(word)) return 'invalid';
     if (this.used.has(word)) return 'taken';
     this.used.add(word);
-    const score = scoreWord(word);
+    const score = tugScore(word);
     this.claims.push({ word, score, player });
     this.totals[player] += score;
     return 'claimed';

@@ -51,6 +51,12 @@ export class PadSeats {
   /** Who the letter keys belong to when the keyboard is not shared. */
   get typist(): number { return this.duo && this.holders[0] !== null && this.holders[1] === null ? 1 : 0; }
 
+  /** Whether a device may make a player's choices: their own controller, or the keyboard unless it is the other player's. */
+  may(player: number, pad: number): boolean {
+    if (!this.duo) return true;
+    return pad >= 0 ? this.playerOf(pad) === player : this.split || this.bothPads || this.typist === player;
+  }
+
   device(player: number): Device {
     if (this.holders[player] !== null && this.holders[player] !== undefined) return 'pad';
     return this.split ? (player === 0 ? 'left' : 'right') : 'keys';

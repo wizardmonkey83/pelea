@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { Biome } from '../core/map.ts';
-import { ROPE, TUG_RACK_MS, Tug } from '../core/tug.ts';
+import { ROPE, TUG_RACK_MS, Tug, isAnagram } from '../core/tug.ts';
 import { badge, type Badge } from './badge.ts';
 import { BaseScene, type Action } from './base-scene.ts';
 import { pads, seats as padSeats } from './controllers.ts';
@@ -172,7 +172,7 @@ export class TugScene extends BaseScene {
   }
 
   protected onKey(e: KeyboardEvent): boolean {
-    if (e.key === 'Escape') { this.quit(); return true; }
+    if (e.key === 'Escape' || (e.key === 'Backspace' && padSeats.split)) { this.quit(); return true; }
     const move = this.playing ? keyMove(e) : null;
     if (move) this.act(move);
     return this.playing;
@@ -187,6 +187,7 @@ export class TugScene extends BaseScene {
     const hand = this.hands[player];
     if (!hand?.enabled || !this.playing) return;
     if (letter) { hand.type(letter); return; }
+    if (action === 'quit') return;
     if (action && action !== 'submit') { hand.apply(action); return; }
     if (!hand.ready || !hand.word) return;
     const { word } = hand, result = this.tug.submit(player, word);
@@ -200,7 +201,7 @@ export class TugScene extends BaseScene {
     this.shiver = 1;
     this.teams[player].forEach((t) => t.show('heave', 900, 'pull'));
     const { word, score } = this.tug.claims.at(-1)!;
-    this.notes[player].setText(`${word.toUpperCase()}  +${score}`);
+    this.notes[player].setText(`${word.toUpperCase()}  +${score}${isAnagram(word) ? '  Double points!' : ''}`);
     this.paint();
   }
 
@@ -271,10 +272,12 @@ export class TugScene extends BaseScene {
     const missed = shared.lex.solve(rack).find((c) => c.tier <= 4 && c.word.length > 2 && !used.has(c.word));
     const title = winner === null ? "It's a draw!" : !this.duo && won ? 'You win!' : `${seats[winner].animal.name} wins${this.duo ? '!' : ''}`;
     const mood = (i: number) => ({ key: seats[i].animal.id, mood: winner === null ? 'calm' as const : winner === i ? 'happy' as const : 'sad' as const });
+    // Best first; doubled ones are marked.
+    const lists = seats.map(({ animal }, i) => ({ head: this.duo || i ? animal.name : 'You', words: this.tug.claims.filter((c) => c.player === i).sort((a, b) => b.score - a.score).map((c) => `${c.word.toUpperCase()}\u00a0${c.score}${isAnagram(c.word) ? '\u00a0(x2)' : ''}`) }));
     duckMusic(1100); play(won || this.duo ? 'win' : 'lose');
     this.time.delayedCall(this.ending(), () => this.choose(title, `${totals[0]} - ${totals[1]}${missed ? `\nNobody found ${missed.word.toUpperCase()}` : ''}`, ['Rematch', 'Menu'],
       (i) => (i === 0 ? this.scene.restart(this.setup) : this.scene.start('menu')), undefined,
-      { card: { tone: winner === null ? 'draw' : won || this.duo ? 'win' : 'lose', left: mood(0), right: mood(1) } }));
+      { card: { tone: winner === null ? 'draw' : won || this.duo ? 'win' : 'lose', left: mood(0), right: mood(1) }, lists }));
   }
 
   /** The winners haul the other team into the pit, or simply cheer if time ran out. Returns how long to wait before the result. */

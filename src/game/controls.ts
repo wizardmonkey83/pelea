@@ -12,6 +12,6 @@ export const CONTROLS: { title: string; rows: [string, string[], string[], strin
     ['Select', ['A'], ['Enter'], [], []],
     ['Back', ['B'], ['Esc'], [], []],
     ['End turn', ['Y'], ['E'], [], []],
-    ['Pause, leave or give up', ['Start'], ['Esc'], [], []],
+    ['Pause, leave or give up', ['Start'], ['Esc'], ['Esc'], ['Backspace']],
   ] },
 ];

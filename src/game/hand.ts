@@ -76,7 +76,7 @@ export class Hand {
   }
 
   /** Everything except submitting, which each scene judges for itself. */
-  apply(action: Exclude<HandAction, 'submit'>): void {
+  apply(action: Exclude<HandAction, 'submit' | 'quit'>): void {
     if (action === 'left' || action === 'right') this.move(action === 'left' ? -1 : 1);
     if (action === 'pick') this.pickAtCursor();
     if (action === 'undo') this.undo();
