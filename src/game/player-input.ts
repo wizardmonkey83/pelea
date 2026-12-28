@@ -1,3 +1,4 @@
+import { plain } from '../core/words.ts';
 import type { Action } from './base-scene.ts';
 import { seats } from './controllers.ts';
 
@@ -20,7 +21,10 @@ export function keyMove(e: KeyboardEvent): Move | null {
     return hit && (!e.repeat || hit[1] === 'left' || hit[1] === 'right') ? { player: hit[0], action: hit[1] } : null;
   }
   const player = seats.typist;
-  if (/^[a-z]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) return e.repeat ? null : { player, letter: e.key.toLowerCase() };
+  const key = plain(e.key.toLowerCase());
+  // Where a Spanish keyboard has its Ñ, other keyboards have a semicolon.
+  const letter = /^[a-zñ]$/.test(key) ? key : e.code === 'Semicolon' ? 'ñ' : null;
+  if (letter && !e.ctrlKey && !e.metaKey && !e.altKey) return e.repeat ? null : { player, letter };
   const action = SOLO[e.key];
   return action && !(e.repeat && (action === 'submit' || action === 'quit' || action === 'pick' || action === 'mix')) ? { player, action } : null;
 }

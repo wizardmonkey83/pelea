@@ -5,6 +5,7 @@ import { CONTROLS } from './controls.ts';
 import { chip } from './hints.ts';
 import { C, FACE, H, W, button, buttonText, drawn, label, panel, place, plate, sharpen, spot, surface, title } from './theme.ts';
 import { isMuted, play, toggleMute } from './sfx.ts';
+import { T } from './text.ts';
 import { ICONS } from './toy.ts';
 import { musicOn, toggleMusic } from './music.ts';
 
@@ -18,20 +19,6 @@ const KEYS: Record<string, Action> = {
 const BUTTONS: [number, Action][] = [[0, 'ok'], [1, 'back'], [2, 'alt'], [3, 'submit'], [9, 'menu'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']];
 
 const STEERING: Action[] = ['left', 'right', 'up', 'down'];
-
-/** A heading, then a line or two about it. */
-const HOW_TO: [string, string][] = [
-  ['Goal', 'Take every patch on the map.'],
-  ['Attack', 'Pick one of your patches, then a rival patch next to it.'],
-  ['Spell', 'Both sides get the same 8 letters, and one letter per animal. The highest score wins; ties go to the faster word. Three bad words lose the battle. Two players each get different letters worth the same in total.'],
-  ['Win', 'Your squad marches in, leaving one behind. Beat a bigger squad to gain recruits.'],
-  ['Move', 'Pick one of your patches, then another of yours next to it. Both rest until next turn.'],
-  ['End turn', 'Press E, or Y on a controller. Each of your patches grows by one animal, up to 8.'],
-  ['Stampede', 'Keep winning with the same squad to earn bonus animals when your turn ends.'],
-  ['Helpers', 'Words fill your basket with berries. A full basket, or an 8-letter word, earns a helper to call into battle.'],
-  ['Rivals', 'Every animal has its own IQ. A low one sticks to short, common words; the highest uses every letter it can and knows the whole dictionary.'],
-  ['Tug-of-war', 'Every word you claim pulls the rope, and nobody can claim it twice. Using all 8 letters scores double. Drag the other team into the pit.'],
-];
 
 /** The words one player made, for a result card. */
 export interface WordList { head: string; words: string[] }
@@ -142,7 +129,7 @@ export abstract class BaseScene extends Phaser.Scene {
     const text = label(this, W / 2, 0, big ? rest.join('\n') : body, 30, tile ? CARD_INK : C.cream);
     const lists = (extra.lists ?? []).map(({ head, words }, i) => {
       const x = W / 2 + (i ? 1 : -1) * (LIST_W / 2 + 15), size = words.length > LIST_FULL ? 24 : 27;
-      return { head: label(this, x, 0, head, 32, 0x9c4a1c), body: label(this, x, 0, words.join('   ') || 'no words', size, CARD_INK).setWordWrapWidth(LIST_W) };
+      return { head: label(this, x, 0, head, 32, 0x9c4a1c), body: label(this, x, 0, words.join('   ') || T.noneFound, size, CARD_INK).setWordWrapWidth(LIST_W) };
     });
     const listed = lists.length ? 62 + Math.max(...lists.map((l) => l.body.height)) : 0;
     const h = 310 + text.height + listed + (big ? 60 : 0) - (tile ? 40 : 0), sides = card ? 2 * HERO_W : 0;
@@ -189,22 +176,22 @@ export abstract class BaseScene extends Phaser.Scene {
     const layer = this.add.container(0, 0).setDepth(1000);
     layer.add([
       this.add.rectangle(W / 2, H / 2, W, H, 0x0c1030, 0.72).setInteractive(),
-      panel(this, W / 2, 536, 1740, 990), title(this, W / 2, 100, 'Controls', 56),
-      ...['', 'Controller', 'Keyboard', 'Shared: P1', 'Shared: P2'].map((t, i) => label(this, cols[i], 165, t, 30, C.gold, 0)),
+      panel(this, W / 2, 536, 1740, 990), title(this, W / 2, 100, T.controls, 56),
+      ...T.controlHeads.map((t, i) => label(this, cols[i], 165, t, 30, C.gold, 0)),
     ]);
     let y = top;
     for (const { title, rows } of CONTROLS) {
-      layer.add(label(this, cols[0], y, title, 30, C.mist, 0));
+      layer.add(label(this, cols[0], y, T.does[title], 30, C.mist, 0));
       y += 48;
       for (const [action, ...devices] of rows) {
-        layer.add(label(this, cols[0], y, action, 28, C.cream, 0));
+        layer.add(label(this, cols[0], y, T.does[action], 28, C.cream, 0));
         devices.forEach((keys, i) => { let x = cols[i + 1]; for (const k of keys) x += chip(this, layer, k, x, y, 24, i === 0) + 8; });
         y += 48;
       }
       y += 14;
     }
     layer.add([
-      label(this, W / 2, 880, 'Two players: use a controller each, a controller and the keyboard, or share the keyboard.\nPlayer 1 runs the game: only they can pause, change settings or leave.', 26),
+      label(this, W / 2, 880, T.controlsNote, 26),
     ]);
     const close = () => { layer.destroy(); this.dialog = null; };
     const back = () => { close(); play('undo'); after(); };
@@ -216,13 +203,13 @@ export abstract class BaseScene extends Phaser.Scene {
   protected settings(start = 0): void {
     const layer = this.add.container(0, 0).setDepth(1000), wide = 760, tall = 500, top = H / 2 - tall / 2, list = this.add.container(0, 0); let at = start;
     const rows: { name: string; on?: () => boolean; does: () => void }[] = [
-      { name: 'Sounds', on: () => !isMuted(), does: toggleMute }, { name: 'Music', on: musicOn, does: toggleMusic },
-      { name: 'Controls', does: () => { close(); this.showControls(() => this.settings(2)); } },
+      { name: T.sounds, on: () => !isMuted(), does: toggleMute }, { name: T.music, on: musicOn, does: toggleMusic },
+      { name: T.controls, does: () => { close(); this.showControls(() => this.settings(2)); } },
     ];
     const close = () => { layer.destroy(); this.dialog = null; }, done = () => { close(); play('undo'); this.panelClosed(); };
     const pick = (i: number) => { at = i; rows[i].does(); play('pick'); if (list.active) paint(); };
     const outside = (p: Phaser.Input.Pointer) => { const { x, y } = spot(p); if (Math.abs(x - W / 2) > wide / 2 || Math.abs(y - H / 2) > tall / 2) done(); };
-    layer.add([this.add.rectangle(W / 2, H / 2, W, H, 0x0c1030, 0.6).setInteractive().on('pointerdown', outside), panel(this, W / 2, H / 2, wide, tall), title(this, W / 2, top + 70, 'Settings', 52), list]);
+    layer.add([this.add.rectangle(W / 2, H / 2, W, H, 0x0c1030, 0.6).setInteractive().on('pointerdown', outside), panel(this, W / 2, H / 2, wide, tall), title(this, W / 2, top + 70, T.settings, 52), list]);
     const paint = () => {
       list.removeAll(true);
       rows.forEach(({ name, on }, i) => {
@@ -230,7 +217,7 @@ export abstract class BaseScene extends Phaser.Scene {
         const zone = this.add.zone(W / 2, y, wide - 80, 96).setInteractive({ useHandCursor: true }).on('pointermove', () => { if (at !== i) { at = i; paint(); } }).on('pointerdown', () => pick(i));
         list.add([plate(this, W / 2, y, wide - 80, 96, { top: picked ? 0x4a5da6 : 0x33417a, bottom: picked ? 0x35458a : 0x273364, edge: picked ? C.gold : 0x4a5a96, line: picked ? 4 : 2, r: 22, shade: 0.25 }), label(this, W / 2 - wide / 2 + 84, y - 1, name, 36, C.cream, 0)]);
         const x = W / 2 + wide / 2 - 130;
-        if (on) list.add([label(this, x - 84, y - 1, on() ? 'On' : 'Off', 28, on() ? C.green : C.mist), this.toggle(x, y, on())]);
+        if (on) list.add([label(this, x - 84, y - 1, on() ? T.on : T.off, 28, on() ? C.green : C.mist), this.toggle(x, y, on())]);
         else list.add(label(this, x + 32, y - 3, '›', 58, C.gold));
         list.add(zone);
       });
@@ -256,9 +243,9 @@ export abstract class BaseScene extends Phaser.Scene {
     const outside = (p: Phaser.Input.Pointer) => { const { x, y } = spot(p); if (Math.abs(x - W / 2) > wide / 2 || Math.abs(y - H / 2) > tall / 2) done(); };
     layer.add([
       this.add.rectangle(W / 2, H / 2, W, H, 0x0c1030, 0.72).setInteractive().on('pointerdown', outside),
-      panel(this, W / 2, H / 2, wide, tall), title(this, W / 2, top + 68, 'How to play', 54),
+      panel(this, W / 2, H / 2, wide, tall), title(this, W / 2, top + 68, T.help, 54),
     ]);
-    const rows = HOW_TO.map(([head, text]) => ({ head: label(this, left + 70, 0, head, 34, C.gold, 0), text: label(this, left + 320, 0, text, 28, C.cream, 0).setWordWrapWidth(wide - 390).setLineSpacing(4) }));
+    const rows = T.howTo.map(([head, text]) => ({ head: label(this, left + 70, 0, head, 34, C.gold, 0), text: label(this, left + 320, 0, text, 28, C.cream, 0).setWordWrapWidth(wide - 390).setLineSpacing(4) }));
     // Share out whatever room the words leave, with a thin line between rows.
     const from = top + 118, room = tall - 118 - 118, gap = (room - rows.reduce((n, r) => n + r.text.height, 0)) / rows.length;
     let y = from;
@@ -268,7 +255,7 @@ export abstract class BaseScene extends Phaser.Scene {
       layer.add([head.setY(y + h / 2), text.setY(y + h / 2)]);
       y += h;
     });
-    layer.add(button(this, W / 2, top + tall - 62, 260, 'Got it', done));
+    layer.add(button(this, W / 2, top + tall - 62, 260, T.gotIt, done));
     this.dialog = { close, act: (a) => { if (a === 'ok' || a === 'back' || a === 'menu') done(); } };
   }
 

@@ -8,8 +8,8 @@ import {
 } from '../src/core/conquest.ts';
 import { BIOMES, MAP_H, MAP_W, SAVANNA, buildTerrain, drawOrder } from '../src/core/map.ts';
 import { makeRng } from '../src/core/rng.ts';
-import { ROPE, TUG_MS, TUG_RACK_MS, Tug, tugScore } from '../src/core/tug.ts';
-import { FAIR_TIER, Lexicon, NEVER_CHOSEN, RACK_SIZE, canSpell, scoreWord, sharedLetters } from '../src/core/words.ts';
+import { ROPE, TUG_MS, TUG_RACK_MS, Tug } from '../src/core/tug.ts';
+import { FAIR_TIER, Lexicon, NEVER_CHOSEN, RACK_SIZE, canSpell, sharedLetters } from '../src/core/words.ts';
 
 const lex = new Lexicon(readFileSync('public/data/words.txt', 'utf8'));
 const ans = (score: number, timeMs = 1000, solvedAll = false): Answer => ({ word: 'x', score, timeMs, solvedAll });
@@ -41,7 +41,7 @@ describe('words', () => {
     const rng = makeRng(9), gaps: number[] = [];
     for (let i = 0; i < 60; i++) {
       const limits = [2 + (i % 7), 2 + ((i * 3) % 7)], [a, b] = lex.dealPair(rng, limits);
-      expect(scoreWord(a)).toBe(scoreWord(b));
+      expect(lex.score(a)).toBe(lex.score(b));
       expect(sharedLetters(a, b)).toBeLessThanOrEqual(4);
       for (const rack of [a, b]) {
         expect(rack).toHaveLength(8);
@@ -197,7 +197,7 @@ describe('ai', () => {
         const both = [d.from, d.to].map((p) => {
           const n = g.patches[p].squad.length;
           const a = answerBattle(lex, rack, n, ANIMALS[g.patches[p].owner], rng);
-          if (a.word) expect(lex.has(a.word) && canSpell(a.word, rack) && a.word.length <= n && a.score === scoreWord(a.word)).toBe(true);
+          if (a.word) expect(lex.has(a.word) && canSpell(a.word, rack) && a.word.length <= n && a.score === lex.score(a.word)).toBe(true);
           return a;
         });
         resolveBattle(g, d.from, d.to, both[0], both[1]);
@@ -218,7 +218,7 @@ describe('foraging', () => {
 });
 
 describe('tug-of-war', () => {
-  const words = (t: Tug) => lex.solve(t.rack).filter((c) => c.word.length >= 3).map((c) => c.word);
+  const words = (t: Tug) => lex.solve(t.rack).filter((c) => c.word.length >= 3 && c.word.length < 8).map((c) => c.word);
   it('gives each word to the first claimant, rejects bad ones and ends on time', () => {
     const t = new Tug(lex, makeRng(1));
     t.start(0);
@@ -226,7 +226,7 @@ describe('tug-of-war', () => {
     expect(t.submit(0, w)).toBe('claimed');
     expect(t.submit(1, w)).toBe('taken');
     expect(t.submit(1, 'qqqq')).toBe('invalid');
-    expect(t.totals).toEqual([tugScore(w), 0]);
+    expect(t.totals).toEqual([lex.score(w), 0]);
     expect(t.timeLeft(TUG_MS - 1)).toBe(1);
     expect(t.update(TUG_MS)).toEqual(['over']);
     expect(t.winner).toBe(0);
@@ -237,9 +237,8 @@ describe('tug-of-war', () => {
     const t = new Tug(lex, makeRng(4)), { word } = lex.solve(t.rack).find((c) => c.word.length === 8)!;
     t.start(0);
     expect(t.submit(1, word)).toBe('claimed');
-    expect(t.totals).toEqual([0, 2 * scoreWord(word)]);
-    expect(t.lead).toBe(-2 * scoreWord(word));
-    expect(tugScore(word.slice(0, 7))).toBe(scoreWord(word.slice(0, 7)));
+    expect(t.totals).toEqual([0, 2 * lex.score(word)]);
+    expect(t.lead).toBe(-2 * lex.score(word));
   });
   it('ends once someone is pulled over', () => {
     const t = new Tug(lex, makeRng(2));

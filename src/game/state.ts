@@ -3,8 +3,10 @@ import { buildTerrain, type Biome, type Terrain } from '../core/map.ts';
 import type { Definitions } from '../core/definitions.ts';
 import type { Lexicon } from '../core/words.ts';
 
-/** Loaded once at start-up and shared by every scene. */
-export const shared = {} as { lex: Lexicon; /** Arrives a little after the words. */ defs?: Definitions };
+/** The words of the language being played, ready before any match begins: see dictionary.ts. */
+export const shared = {} as { lex: Lexicon; /** Missing if the meanings could not be loaded. */ defs?: Definitions };
+/** A word as it is properly written, accents and all. */
+export const written = (word: string): string => shared.defs?.spelling(word) ?? word;
 
 const terrains = new Map<string, Terrain>();
 export function terrainOf(biome: Biome): Terrain {

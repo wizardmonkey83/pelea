@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { Animal } from '../core/animals.ts';
 import { GRAVITY, lift, lob, type Push, type Thing, type World } from './physics.ts';
 import { stunt } from './sfx.ts';
+import { T } from './text.ts';
 import { C, FINE, hex, label } from './theme.ts';
 import { PROPS, Prop, dust, floor, type Toon } from './toy.ts';
 
@@ -135,7 +136,7 @@ export class Finisher {
       victims.forEach((t, i) => { if (i % 3 === k || victims.length < 3) this.knock(t, 1.2, 1.5); });
     })));
     this.at(1900, () => fire(2.3, 0.46, () => {
-      stunt('boom'); this.shake(260, 0.012); this.bits(there, 1.2, WHITE, 40, 9); this.dust(there, WHITE, 14, 4); this.shout('FREEZE!', there, 3.4);
+      stunt('boom'); this.shake(260, 0.012); this.bits(there, 1.2, WHITE, 40, 9); this.dust(there, WHITE, 14, 4); this.shout(T.shouts.freeze, there, 3.4);
       const ice = this.prop('ice', there, y - 0.6, 0, 0.3); ice.size = this.cover; ice.give = -0.35; world.squash(ice, 0);
       victims.forEach((t) => { world.stop(t); t.act('hit'); t.hop = 0; t.spin *= 0.4; t.sprite.anims.pause(); t.sprite.setTint(0xa8dcff); });
       this.carry(ice, victims);
@@ -162,7 +163,7 @@ export class Finisher {
       this.move(star, 620, { size: 1.55, spin: -dir * 13, give: 0.07 }, 'Sine.easeInOut'); this.at(120, () => victims.forEach((t) => world.push(t, { kind: 'feet', lean: -dir * 5, vx: 0, vz: 0, grip: 1 })));
       this.at(700, () => {
         // ...and out it goes, all at once.
-        stunt('roar'); star.act('cheer'); this.move(star, 110, { spin: dir * 11, give: -0.05 }, 'Back.easeOut'); this.shake(1000, 0.006); this.shout('ROOOAR!', x - dir * 0.6, 4.1, 150, 950);
+        stunt('roar'); star.act('cheer'); this.move(star, 110, { spin: dir * 11, give: -0.05 }, 'Back.easeOut'); this.shake(1000, 0.006); this.shout(T.shouts.roar, x - dir * 0.6, 4.1, 150, 950);
         for (let k = 0; k < 9; k++) this.at(k * 105, () => {
           const p = this.c.lens(at + dir * 0.9, y, 2.1), ring = this.keep(scene.add.ellipse(p.x, p.y, 80, 170).setStrokeStyle(12, 0xfff1cf, 0.75).setDepth(79));
           this.move(ring, 560, { x: p.x + dir * p.k * 7, scaleX: 2.8, scaleY: 2.8, alpha: 0 });
@@ -187,20 +188,20 @@ export class Finisher {
     const low = this.prop('jawlow', spot, y - 0.3, 0, 0.9), cake = this.prop('cake', spot, y - 0.4, 6, 0.4);
     low.size = size; low.give = -0.4; world.squash(low, 0); cake.size = 1.5; stunt('leap'); this.dust(spot, this.c.soil.dust, 8, 2);
     world.push(cake, { kind: 'feet', vz: -2, bounce: 0.28, grip: 1, onLand: (v) => { if (v > 4) { stunt('splat'); this.dust(spot, this.c.soil.dust, 4, 1.2); } } });
-    this.at(900, () => { this.shout('Ooh, cake!', there, 3.1, 64, 620); victims.forEach((t, k) => { t.act('cheer'); this.at(k * 40, () => world.jump(t, 0.4)); }); });
+    this.at(900, () => { this.shout(T.shouts.cake, there, 3.1, 64, 620); victims.forEach((t, k) => { t.act('cheer'); this.at(k * 40, () => world.jump(t, 0.4)); }); });
     this.at(1400, () => victims.forEach((t, k) => this.at(k * 30, () => this.dash(t, spot + (t.x - there) * 0.62, y + (t.y - y) * 0.5, () => { t.look('front'); t.act('cheer'); }, 6))));
     this.at(2150, () => {
       const top = this.prop('jawtop', spot, y - 0.3, 5.2, 1); top.size = size;
       const drop = (vz: number, hit: () => void) => world.push(top, { kind: 'feet', vz, vx: 0, past: { hop: REST, hit: () => { world.stop(top); top.hop = REST; hit(); } } });
       drop(-6, () => {
-        stunt('snap'); this.shake(260, 0.013); this.stars(spot, 1.4, 14); this.dust(spot, this.c.soil.dust, 10, 3); this.shout('CHOMP!', spot, 3.5); cake.alpha = 0; world.squash(top, 0.2); world.squash(low, 0.2);
+        stunt('snap'); this.shake(260, 0.013); this.stars(spot, 1.4, 14); this.dust(spot, this.c.soil.dust, 10, 3); this.shout(T.shouts.chomp, spot, 3.5); cake.alpha = 0; world.squash(top, 0.2); world.squash(low, 0.2);
         victims.forEach((t) => { t.act('hit'); world.squash(t, 0.3); });
         // It chews, does not care for the taste, and spits them out.
         const chew = (n: number) => drop(lift(0.5), () => {
           stunt('bonk'); this.shake(80, 0.004); world.squash(top, 0.1); victims.forEach((t) => { world.squash(t, 0.25); });
           if (n > 1) { this.at(70, () => chew(n - 1)); return; }
           this.at(240, () => {
-            this.shout('Ptooey!', spot, 4, 80); stunt('boing'); world.squash(low, 0.25);
+            this.shout(T.shouts.spit, spot, 4, 80); stunt('boing'); world.squash(low, 0.25);
             world.push(top, { kind: 'feet', vz: lift(2.6), vx: 0, lean: -dir * 16, past: { hop: 2.3, hit: () => { world.stop(top); } } });
             this.blast(spot - dir * 1.5, 9.6, 9.5); this.at(260, () => this.cheer());
           });
@@ -227,7 +228,7 @@ export class Finisher {
     this.at(1900, () => { stunt('fall'); this.alarm(); star.act('idle'); star.size = 1.6; star.spin = lean; this.at(300, () => victims.forEach((t) => t.act('dizzy'))); });
     const land = () => {
       if (hit) { this.dust(star.x, this.c.soil.dust, 6, 2); return; }
-      hit = true; stunt('boom'); this.shake(420, 0.02); this.bits(there, 0.2, this.c.soil.dirt, 26, 9); this.dust(there, this.c.soil.dust, 26, 6); this.stars(there, 1, 12); this.shout('BELLY FLOP!', there - dir * 1.4, 4.3, 110, 800);
+      hit = true; stunt('boom'); this.shake(420, 0.02); this.bits(there, 0.2, this.c.soil.dirt, 26, 9); this.dust(there, this.c.soil.dust, 26, 6); this.stars(there, 1, 12); this.shout(T.shouts.flop, there - dir * 1.4, 4.3, 110, 800);
       this.blast(there - dir * 1.6, 6.4, 10.5);
       // Springs up off its belly, and is upright by the time its feet are down.
       this.at(820, () => { const up = 0.52; world.push(star, { kind: 'feet', vx: 0, vz: lob(0, -star.hop, up).vz, w: -star.spin / up, bounce: 0, grip: 1 }); this.move(star, 380, { size: 1 }, 'Sine.easeInOut'); this.at(520, () => this.cheer()); });
@@ -256,7 +257,7 @@ export class Finisher {
       world.push(big, { kind: 'ball', vx, vz, bounce: 0.24, onLand: (v) => { this.shake(v > 6 ? 300 : 90, v > 6 ? 0.015 : 0.004); stunt(v > 6 ? 'boom' : 'bonk'); this.dust(big.x, this.c.soil.dust, v > 6 ? 18 : 6, 4); if (!down) this.bits(big.x, 0.4, PULP, 14, 6); down = true; } });
       this.watch(() => {
         for (const t of left) if (dir * (t.x - big.x) < wide + 0.25 && Math.abs(big.hop) < 1.4) {
-          if (left.size === victims.length) { this.shout('STRIKE!', there, 4, 140); stunt('boom'); this.stars(t.x, 1.2, 10); star.look('front'); star.act('cheer'); this.at(500, () => stunt('fall')); this.at(700, () => this.cheer()); }
+          if (left.size === victims.length) { this.shout(T.shouts.strike, there, 4, 140); stunt('boom'); this.stars(t.x, 1.2, 10); star.look('front'); star.act('cheer'); this.at(500, () => stunt('fall')); this.at(700, () => this.cheer()); }
           left.delete(t); stunt('bonk'); this.launch(t, 7 + Math.random() * 1.4, 6.5 + Math.random() * 3.5);
         }
         return !left.size;
@@ -281,7 +282,7 @@ export class Finisher {
       scene.tweens.add({ targets: heap, give: { from: -0.12, to: 0.12 }, duration: 70, yoyo: true, repeat: -1 });
       for (let k = 0; k < 7; k++) this.at(k * 125, () => { stunt('dig'); this.bits(heap.x, 0.1, this.c.soil.dirt, 6, 4); this.dust(heap.x, this.c.soil.dust, 2, 1); });
       world.run(heap, { x: there, y: y - 0.3, top: Math.abs(there - from) / seconds + 1, push: 22, brake: 22, done: () => {
-        scene.tweens.killTweensOf(heap); heap.alpha = 0; victims.forEach((t) => t.act('hit')); this.shout('Uh-oh...', there, 3.2, 76, 480); this.shake(420, 0.004); this.bits(there, 0.1, this.c.soil.dirt, 12, 4);
+        scene.tweens.killTweensOf(heap); heap.alpha = 0; victims.forEach((t) => t.act('hit')); this.shout(T.shouts.uhOh, there, 3.2, 76, 480); this.shake(420, 0.004); this.bits(there, 0.1, this.c.soil.dirt, 12, 4);
         this.at(430, () => {
           // The ground opens from the middle outwards, and down they go as it reaches them.
           const hole = this.prop('pit', there, y + 0.1, 0, -4); hole.shade.setVisible(false); hole.size = 0.1; this.move(hole, 260, { size: size * 1.05 }, 'Quad.easeOut'); stunt('snap'); this.bits(there, 0.1, this.c.soil.dirt, 26, 7); this.dust(there, this.c.soil.dust, 10, 3); stunt('fall');
@@ -300,13 +301,13 @@ export class Finisher {
   /** It was hanging up there all along. */
   cage(): number {
     const { star, victims, y, there, world } = this.c, size = this.cover;
-    star.look('duel'); star.act('throw'); stunt('leap'); world.jump(star, 0.4); this.shout('Now!', star.x, 3, 80, 350);
+    star.look('duel'); star.act('throw'); stunt('leap'); world.jump(star, 0.4); this.shout(T.shouts.now, star.x, 3, 80, 350);
     this.at(420, () => {
       const bars = this.prop('cage', there, y - 0.6, 10, 0.4); let hits = 0; bars.size = size; stunt('fall'); this.alarm();
       world.push(bars, { kind: 'feet', vz: 0, vx: 0, bounce: 0.13, grip: 1, onLand: (v) => {
         stunt('clang'); this.shake(40 + v * 18, v * 0.001); this.dust(there, this.c.soil.dust, v * 1.6, v * 0.3); victims.forEach((t) => world.jump(t, v * 0.02));
         if (hits++) return;
-        this.shout('CLANG!', there, 4.4); victims.forEach((t) => t.act('hit')); star.look('front'); star.act('cheer');
+        this.shout(T.shouts.clang, there, 4.4); victims.forEach((t) => t.act('hit')); star.look('front'); star.act('cheer');
         [560, 860, 1160].forEach((ms, k) => this.at(ms, () => {
           // They throw themselves at the bars, which barely rock.
           const way = k % 2 ? -1 : 1; stunt('bonk'); bars.spin = way * 2.4; world.push(bars, { kind: 'feet', vz: 0.7, vx: way * 0.25, bounce: 0, grip: 1 });
@@ -346,7 +347,7 @@ export class Finisher {
         // It sags once it has slowed down.
         const tired = Math.min(1, Math.max(0, (now - began - 350) / 500)); fist.spin = dir * 9 * tired; coil.spin = fist.spin * 0.7; fist.hop = -0.45 - 0.14 * tired; coil.hop = -0.32 - 0.07 * tired;
         for (const t of left) if (dir * (t.x - fist.x) < 1.1) {
-          if (left.size === victims.length) { stunt('boom'); this.shake(300, 0.017); this.stars(t.x, 1.4, 16); this.shout('KA-POW!', there - dir, 4, 140); this.dust(t.x, this.c.soil.dust, 8, 3); this.at(650, () => stunt('fall')); }
+          if (left.size === victims.length) { stunt('boom'); this.shake(300, 0.017); this.stars(t.x, 1.4, 16); this.shout(T.shouts.kapow, there - dir, 4, 140); this.dust(t.x, this.c.soil.dust, 8, 3); this.at(650, () => stunt('fall')); }
           left.delete(t); this.launch(t, 7 + Math.random() * 1.6, 7 + Math.random() * 3); arm.v *= 0.93;
         }
       });

@@ -1,7 +1,7 @@
 import { pick, shuffle, type Rng } from './rng.ts';
-import values from './letter-values.json' with { type: 'json' };
+import english from './letter-values.json' with { type: 'json' };
 
-export const LETTER_VALUES = values as Record<string, number>;
+export type LetterValues = Record<string, number>;
 export const RACK_SIZE = 8;
 
 /** Words up to this tier are familiar enough to base a rack on. */
@@ -14,8 +14,9 @@ export const NEVER_CHOSEN = 9;
 
 export interface Candidate { word: string; score: number; tier: number }
 
-export const scoreWord = (word: string): number =>
-  [...word].reduce((sum, c) => sum + (LETTER_VALUES[c] ?? 0), 0);
+const ACCENTS: Record<string, string> = { á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u', ü: 'u' };
+/** A word as it is spelled in tiles, which have no accents. Ñ is a letter of its own. */
+export const plain = (word: string): string => word.replace(/[áéíóúü]/g, (c) => ACCENTS[c]);
 
 /** How many letters two racks have in common. */
 export function sharedLetters(a: string, b: string): number {
@@ -29,15 +30,23 @@ export class Lexicon {
   private tiers = new Map<string, number>();
   private byKey = new Map<string, Candidate[]>();
   private rackWords: string[] = [];
+  /** What each letter is worth, which differs between languages. */
+  readonly values: LetterValues;
 
-  constructor(data: string) {
-    for (const line of data.split('\n')) {
+  constructor(data: string, values: LetterValues = english) {
+    this.values = values;
+    this.add(data.split('\n'));
+  }
+
+  /** Takes in more of a word list, so that a long one can be read a little at a time. */
+  add(lines: string[]): void {
+    for (const line of lines) {
       const word = line.slice(0, -1);
       const tier = Number(line.slice(-1));
       if (word.length < 2) continue;
       this.tiers.set(word, tier);
       const key = keyOf(word);
-      const entry = { word, score: scoreWord(word), tier };
+      const entry = { word, score: this.score(word), tier };
       const group = this.byKey.get(key);
       if (group) group.push(entry);
       else this.byKey.set(key, [entry]);
@@ -47,6 +56,7 @@ export class Lexicon {
 
   get size(): number { return this.tiers.size; }
   has(word: string): boolean { return this.tiers.has(word); }
+  score(word: string): number { return [...word].reduce((sum, c) => sum + (this.values[c] ?? 0), 0); }
 
   /** Every word the letters can spell, best score first. */
   solve(letters: string, maxLength = letters.length): Candidate[] {
@@ -84,9 +94,9 @@ export class Lexicon {
    */
   dealPair(rng: Rng, limits: number[]): [string, string] {
     for (;;) {
-      const first = this.dealRack(rng), total = scoreWord(first);
+      const first = this.dealRack(rng), total = this.score(first);
       const gap = (rack: string) => limits.reduce((sum, n) => sum + Math.abs((this.best(first, n)?.score ?? 0) - (this.best(rack, n)?.score ?? 0)), 0);
-      const partners = shuffle(this.rackWords.filter((w) => scoreWord(w) === total && sharedLetters(w, first) <= MAX_SHARED), rng).slice(0, PARTNERS);
+      const partners = shuffle(this.rackWords.filter((w) => this.score(w) === total && sharedLetters(w, first) <= MAX_SHARED), rng).slice(0, PARTNERS);
       if (!partners.length) continue;
       const word = partners.map((w) => ({ w, gap: gap(w) })).sort((a, b) => a.gap - b.gap)[0].w;
       let second: string;

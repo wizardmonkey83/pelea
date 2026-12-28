@@ -1,11 +1,12 @@
 import type Phaser from 'phaser';
 import { NO_ANSWER, type Answer } from '../core/conquest.ts';
-import { RACK_SIZE, scoreWord } from '../core/words.ts';
+import { RACK_SIZE } from '../core/words.ts';
 import { BaseScene, type Action } from './base-scene.ts';
 import { Hand } from './hand.ts';
 import { keyMove, padMove, type Move } from './player-input.ts';
 import { play } from './sfx.ts';
 import { shared, type Seat } from './state.ts';
+import { T } from './text.ts';
 import { C, Gauge, H, W, hex, label, panel, stand, title } from './theme.ts';
 import { toy } from './toy.ts';
 
@@ -37,9 +38,9 @@ export class ForageScene extends BaseScene {
       this.add.rectangle(W / 2, H / 2, W, H, 0x0c1030, 0.45).setInteractive(),
       panel(this, W / 2, H / 2, WIDE, TALL), stand(this, W / 2 - 455, TOP + 246, 170, a.colour), stand(this, W / 2 + 455, TOP + 246, 170, b.colour),
       toy(this, a.id, TOP + 250, 0.66, false, 'idle').setX(W / 2 - 455), toy(this, b.id, TOP + 250, 0.66, true, 'idle').setX(W / 2 + 455),
-      title(this, W / 2, TOP + 78, `${a.name} and ${b.name} are battling`, 42),
+      title(this, W / 2, TOP + 78, T.battling(a.name, b.name), 42),
       (this.bar = new Gauge(this, W / 2, TOP + 146, BAR_W, 20)).root,
-      label(this, W / 2, TOP + 212, 'Free word! Spell anything to gather berries', 30, C.cream),
+      label(this, W / 2, TOP + 212, T.freeWord, 30, C.cream),
     ]);
     this.note = label(this, W / 2, TOP + 655, '', 42, C.gold).setStroke(hex(C.ink), 10);
     this.hand = new Hand(this, W / 2, TOP + 530, SLOTS, this.d.rack, RACK_SIZE, 1.15);
@@ -100,14 +101,14 @@ export class ForageScene extends BaseScene {
     const { ready, word } = this.hand;
     if (!ready || !word) return;
     if (shared.lex.has(word)) { this.answer(word); return; }
-    play('bad'); this.note.setText(`${word.toUpperCase()} is not a word`); this.hand.lock(LOCK_MS);
+    play('bad'); this.note.setText(T.notWord(word)); this.hand.lock(LOCK_MS);
   }
 
   private answer(word: string): void {
     this.hand.enabled = false;
     play(word ? 'good' : 'bad');
-    const answer = word ? { word, score: scoreWord(word), timeMs: this.now - (this.startedAt ?? this.now), solvedAll: word.length === RACK_SIZE } : NO_ANSWER;
-    this.note.setText(answer.score ? `+${answer.score} berries${answer.solvedAll ? ' and a helper!' : ''}` : 'Too late!');
+    const answer = word ? { word, score: shared.lex.score(word), timeMs: this.now - (this.startedAt ?? this.now), solvedAll: word.length === RACK_SIZE } : NO_ANSWER;
+    this.note.setText(answer.score ? T.berries(answer.score, answer.solvedAll) : T.tooLate);
     // Berries tumble out of the word.
     if (answer.score) this.add.particles(W / 2, SLOTS, 'toy-berry', { speed: { min: 260, max: 620 }, angle: { min: 215, max: 325 }, gravityY: 1100, lifespan: 1100, scale: { start: 1, end: 0.7 }, rotate: { min: -40, max: 40 }, emitting: false }).explode(Math.min(24, answer.score + 4));
     this.time.delayedCall(900, () => this.leave(answer));

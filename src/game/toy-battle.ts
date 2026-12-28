@@ -8,6 +8,7 @@ import { Lens } from './lens.ts';
 import { World, lift, lob } from './physics.ts';
 import { faceOff, landMap, podium, squadSpots, type Join, type Spot } from './staging.ts';
 import { play } from './sfx.ts';
+import { T } from './text.ts';
 import { RACK_SIZE } from '../core/words.ts';
 import { C, Gauge, FINE, H, W, button, hex, label, panel, title } from './theme.ts';
 import { JOIN_STEPS, SOIL, Toon, dust } from './toy.ts';
@@ -60,7 +61,7 @@ export class ToyBattleScene extends BattleScene {
     this.lay(0);
     this.backs = Array.from({ length: this.duo ? 0 : RACK_SIZE }, (_, k) => this.add.image(BACK.x + (k - 3.5) * BACK.step, BACK.y, 'toy-card-back').setScale(0.26).setDepth(40));
     this.title = this.add.container(0, 0, [
-      panel(this, W / 2, 66, BAR_W + 80, 112), title(this, W / 2, 42, `Battle for ${biome.patches[to].name}`, 38),
+      panel(this, W / 2, 66, BAR_W + 80, 112), title(this, W / 2, 42, T.battleFor(T.patches[biome.id][to]), 38),
       (this.bar = new Gauge(this, W / 2, 90, BAR_W, 18)).root,
     ]).setDepth(120);
   }
@@ -138,11 +139,11 @@ export class ToyBattleScene extends BattleScene {
         this.tweens.add({ targets: tile, scaleX: 1, duration: 130, delay: 110 * k, ease: 'Back.easeOut' });
         group.add(tile);
       });
-      if (!word) group.add(label(this, 0, 0, 'no word', 48 * size).setStroke(hex(C.ink), 10));
+      if (!word) group.add(label(this, 0, 0, T.noWord, 48 * size).setStroke(hex(C.ink), 10));
       const points = label(this, 0, 82 * size, '', 50 * size, C.cream).setStroke(hex(C.ink), 11);
       group.add(points);
       this.time.delayedCall(revealed, () => {
-        points.setText(`${score} points`).setColor(hex(this.winner === i ? C.gold : C.cream)).setScale(1.6);
+        points.setText(T.points(score)).setColor(hex(this.winner === i ? C.gold : C.cream)).setScale(1.6);
         this.tweens.add({ targets: points, scale: 1, duration: 200, ease: 'Back.easeOut' });
       });
     });
@@ -274,7 +275,7 @@ export class ToyBattleScene extends BattleScene {
     this.words.forEach((w) => w.destroy()); this.words = [];
     const card = this.add.container(0, 0).setDepth(130), x = 660, y = 770;
     dressCard(this, card, x, y, 1080, 290, title, { tone, left: this.hero(0), right: this.hero(1) });
-    card.add([label(this, x, y + 24, lines.join('\n'), 30, CARD_INK), button(this, x, y + 214, 320, 'Continue', () => this.leave(), { h: 84, size: 36 })]);
+    card.add([label(this, x, y + 24, lines.join('\n'), 30, CARD_INK), button(this, x, y + 214, 320, T.continue, () => this.leave(), { h: 84, size: 36 })]);
     popIn(this, card, x, y);
   }
 }

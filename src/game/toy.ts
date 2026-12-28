@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { ANIMALS } from '../core/animals.ts';
 import { BIOMES, type Biome } from '../core/map.ts';
 import type { MatchSetup } from './state.ts';
+import { T } from './text.ts';
 import { label, sharpen } from './theme.ts';
 
 // The 3D toy art. The models live in art/toy.py, which renders the pictures loaded here.
@@ -120,7 +121,7 @@ export function loadMatch(scene: Phaser.Scene, { biome: { id: biome }, seats }: 
     if (!scene.cache.video.exists(key('intro'))) scene.load.video(key('intro'), url(`${biome}/intro.webm`), true);
   }
   sharpen(scene);
-  const note = label(scene, 960, 540, 'Loading...', 50).setAlpha(0);
+  const note = label(scene, 960, 540, T.loading, 50).setAlpha(0);
   scene.tweens.add({ targets: note, alpha: 1, duration: 200, delay: 250 });
   scene.load.once('complete', () => { note.destroy(); for (const id of cast) for (const v of views) animate(scene, id, v); });
   // With nothing to fetch, 'complete' never comes.
