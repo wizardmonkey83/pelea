@@ -103,7 +103,8 @@ function makeNoise(seed: number, cell: number) {
   const grid = Array.from({ length: cols * (Math.ceil(MAP_H / cell) + 2) }, () => rng() * 2 - 1);
   return (x: number, y: number) => {
     const gx = Math.floor(x / cell), gy = Math.floor(y / cell);
-    const fx = x / cell - gx, fy = y / cell - gy;
+    // Eased, so that slopes do not kink from one square to the next.
+    const ease = (t: number) => t * t * (3 - 2 * t), fx = ease(x / cell - gx), fy = ease(y / cell - gy);
     const at = (i: number, j: number) => grid[(gy + j) * cols + gx + i];
     const top = at(0, 0) * (1 - fx) + at(1, 0) * fx;
     const bottom = at(0, 1) * (1 - fx) + at(1, 1) * fx;
@@ -111,21 +112,29 @@ function makeNoise(seed: number, cell: number) {
   };
 }
 
-/** Grows wobbly-edged patches around hand-placed seeds; adjacency is read back from the pixels. */
+/** How much taller than wide the distance between patches counts, which makes them wider than they are tall. */
+const SQUASH = 1.15;
+/** How far borders stray from straight lines, and over what distance. */
+const BEND = 7, BEND_CELL = 60;
+
+/**
+ * Grows patches around hand-placed seeds; adjacency is read back from the pixels. Borders bend only gently: were two patches
+ * to interlock, each would stand in front of the other somewhere, and no drawing order could be right once they rise.
+ */
 export function buildTerrain(biome: Biome): Terrain {
-  const nx = makeNoise(biome.seed, 14), ny = makeNoise(biome.seed + 1, 14), edge = makeNoise(biome.seed + 2, 20);
+  const nx = makeNoise(biome.seed, BEND_CELL), ny = makeNoise(biome.seed + 1, BEND_CELL), edge = makeNoise(biome.seed + 2, 32);
   const cells = new Int8Array(MAP_W * MAP_H).fill(LAND_NONE);
   const count = biome.patches.length;
   for (let y = 0; y < MAP_H; y++) {
     for (let x = 0; x < MAP_W; x++) {
       const ex = (x - MAP_W / 2) / (MAP_W / 2 - 6), ey = (y - MAP_H / 2) / (MAP_H / 2 - 5);
       if (ex ** 4 + ey ** 4 > 0.88 + edge(x, y) * 0.16) continue;
-      const wx = x + nx(x, y) * 11, wy = y + ny(x, y) * 11;
+      const wx = x + nx(x, y) * BEND, wy = y + ny(x, y) * BEND;
       const { water } = biome;
       if (Math.hypot(wx - water.x, (wy - water.y) * 1.35) < water.r) { cells[y * MAP_W + x] = WATER; continue; }
       let best = 0, bestD = Infinity;
       biome.patches.forEach((p, i) => {
-        const d = Math.hypot(wx - p.x, (wy - p.y) * 1.15);
+        const d = Math.hypot(wx - p.x, (wy - p.y) * SQUASH);
         if (d < bestD) { bestD = d; best = i; }
       });
       cells[y * MAP_W + x] = best;
@@ -147,4 +156,12 @@ export function buildTerrain(biome: Biome): Terrain {
     neighbours: shared.map((row) => row.flatMap((n, i) => (n >= 10 ? [i] : []))),
     centres: biome.patches.map(({ x, y }) => ({ x, y })),
   };
+}
+
+/** The map's cell directly below the camera in art/toy.py. */
+const EYE = { x: MAP_W / 2, y: MAP_H / 2 + 295 };
+/** Each patch's place in the drawing order: whatever can hide another patch comes after it. */
+export function drawOrder({ patches }: Biome): number[] {
+  const far = patches.map(({ x, y }) => Math.hypot(x - EYE.x, (y - EYE.y) * SQUASH));
+  return far.map((d) => far.filter((e) => e > d).length);
 }

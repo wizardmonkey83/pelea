@@ -19,7 +19,7 @@ export class Ticker {
     const name = label(scene, 0, Y, word.toUpperCase(), 36, C.gold, 0).setLetterSpacing(4);
     const rest = label(scene, name.width + 24, Y, `${points} points${meaning ? `:  ${meaning}` : ''}`, 28, C.cream, 0);
     this.line = scene.add.container(EDGE + 40, 0, [name, rest]).setMask(stencil.createGeometryMask());
-    this.root = scene.add.container(0, 0, [panel(scene, W / 2, Y, WIDE, TALL, C.panel, C.gold), this.line]).setDepth(depth).setAlpha(0);
+    this.root = scene.add.container(0, 0, [panel(scene, W / 2, Y, WIDE, TALL), this.line]).setDepth(depth).setAlpha(0);
     scene.tweens.add({ targets: this.root, alpha: 1, duration: 300 });
     this.root.once('destroy', () => stencil.destroy());
   }

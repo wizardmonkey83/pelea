@@ -9,7 +9,15 @@ const steps = Array.from({ length: 10 }, (_, k) => k);
 
 describe('toy art', () => {
   it.each(ANIMALS.map((a) => a.id))('has every view of the %s', (id) => {
-    expect(['', '-near', '-far', '-map', '-tug', '-grip'].map((v) => `${id}${v}.webp`).filter((f) => !has(f))).toEqual([]);
+    expect(['', '-near', '-far', '-map', '-duel', '-tug', '-grip'].map((v) => `${id}${v}.webp`).filter((f) => !has(f))).toEqual([]);
+  });
+  it('knows where every head is', () => {
+    const heads = json('heads.json');
+    for (const { id } of ANIMALS) { expect(heads[id].face).toHaveLength(3); expect(heads[id].crown).toHaveLength(12); }
+  });
+  it('has every prop for the endings', () => {
+    const props = ['snowball', 'coconut', 'pineapple', 'watermelon', 'cannon', 'jawlow', 'jawtop', 'cake', 'cage', 'ice', 'crate', 'glove', 'spring', 'pit', 'mound'];
+    expect(props.filter((p) => !has(`props/${p}.webp`))).toEqual([]);
   });
   it.each(BIOMES)('has every picture of $id', ({ id, patches }) => {
     const cast = ANIMALS.map((a) => a.id);

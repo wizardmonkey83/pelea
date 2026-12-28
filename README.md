@@ -26,10 +26,12 @@ Then open http://localhost:5173. `npm run build` writes a static site to `dist/`
 
 There are two games:
 
-- **Conquest:** take over a 12-patch map, one word battle at a time, against one to three computer rivals or a second player on the same screen. Two players get different letters worth the same in total, so there is nothing to copy.
+- **Conquest:** take over a 12-patch map, one word battle at a time, against one to three computer rivals or a second player on the same screen. A word stays hidden once it is played, until both players are done. Two players get different letters worth the same in total, so there is nothing to copy.
 - **Tug-of-war:** every word pulls the rope; get 40 points ahead to drag the other team into the pit. Using all 8 letters scores double, and the result lists everyone's words. Play against the computer or a second player on the same screen.
 
-Choose from six animals and four maps: savanna, tundra, jungle and desert.
+Pick the game and the number of players first; a second player joins by pressing A (or Enter, to use or share the keyboard). Then everyone picks an animal, and player 1 picks the map and starts the match. From there player 1 runs the game: only they can pause, change settings or leave.
+
+There are four maps (savanna, tundra, jungle and desert) and six animals. As a rival, each animal has its own IQ, which decides how good its words are and how fast it finds them: Escarcha the penguin 70, Brasa the lion 85, Tempano the polar bear 100, Mango the toucan 115, Duna the fennec fox 130 and Cieno the crocodile 150. The winner of a battle finishes it with that animal's own trick.
 
 If a controller disconnects mid-match, the game pauses until that player reconnects or switches to the keyboard. Settings > Controls lists every button.
 
@@ -42,7 +44,7 @@ Two players can use two controllers, one controller plus keyboard, or a split ke
 - `src/core/`: rules, words, map and AI. No graphics code.
 - `src/game/`: Phaser scenes, input and sound. `toy*.ts` draw the 3D-style animals, map and battles.
 - `public/toy/`: the finished pictures, films and opening tunes.
-- `art/`: the scripts that made them. `toy.py` models everything in Blender (its first lines list the jobs) and `sound.py` composes the openings. Only needed to change the art.
+- `art/`: the scripts that made them. `toy.py` models everything in Blender (its first lines list the jobs), `sculpt.py` shapes its animals, and `sound.py` composes the openings. Only needed to change the art.
 - `desktop/`: the Linux app's window and launcher. `npm run desktop` tries it in a window.
 - `scripts/build-words.ts` (`npm run words`): rebuilds the word list and letter values.
 - `scripts/build-definitions.ts` (also `npm run words`): rebuilds the one-line meanings.

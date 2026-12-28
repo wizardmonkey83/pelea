@@ -7,11 +7,12 @@ import { RACK_SIZE, scoreWord } from '../core/words.ts';
 import { BaseScene, type Action } from './base-scene.ts';
 import type { Hero } from './cards.ts';
 import type { Hand } from './hand.ts';
+import { seats as padSeats } from './controllers.ts';
 import { keyMove, padMove, type Move } from './player-input.ts';
 import { duckMusic, playMusic } from './music.ts';
 import { play } from './sfx.ts';
 import { isDuo, keyOf, shared, type MatchSetup, type Seat } from './state.ts';
-import { C, H, W, hex, label } from './theme.ts';
+import { C, H, W, title, type Gauge } from './theme.ts';
 
 export const BATTLE_MS = 45_000;
 const LOCK_MS = 2000;
@@ -40,7 +41,7 @@ export abstract class BattleScene extends BaseScene {
   protected closing = false;
   /** Whether letters were fought over, rather than a lone animal overrun. */
   protected spelled = false;
-  protected bar!: Phaser.GameObjects.Rectangle;
+  protected bar!: Gauge;
   protected result: BattleResult | null = null;
   protected winner = 0;
   protected clashAt = 0;
@@ -104,7 +105,7 @@ export abstract class BattleScene extends BaseScene {
   }
 
   protected flash(text: string, y: number, size: number, ms: number): void {
-    const t = label(this, W / 2, y, text, size, C.gold).setStroke(hex(C.ink), 14).setScale(1.7).setDepth(140);
+    const t = title(this, W / 2, y, text, size).setScale(1.7).setDepth(140);
     this.tweens.add({ targets: t, scale: 1, duration: 180, ease: 'Back.easeOut' });
     this.tweens.add({ targets: t, alpha: 0, duration: 160, delay: ms - 160 });
     this.time.delayedCall(ms, () => t.destroy());
@@ -128,7 +129,7 @@ export abstract class BattleScene extends BaseScene {
     this.racks = this.duo ? shared.lex.dealPair(Math.random, limits) : new Array<string>(2).fill(shared.lex.dealRack(Math.random));
     this.sides.forEach((s, i) => {
       const limit = limits[i];
-      if (s.seat.human === null) { s.answer = answerBattle(shared.lex, this.racks[i], limit, s.seat.animal, s.seat.skill, Math.random); return; }
+      if (s.seat.human === null) { s.answer = answerBattle(shared.lex, this.racks[i], limit, s.seat.animal, Math.random); return; }
       s.hand = this.dealHand(i, limit);
       s.hand.enabled = true;
       s.status.setText(this.duo ? `Player ${i + 1}: use up to ${limit} letters` : `Use up to ${limit} letters`);
@@ -139,7 +140,7 @@ export abstract class BattleScene extends BaseScene {
     this.pollPads(time);
     if (this.phase !== 'spell') return;
     const elapsed = this.now - this.startedAt, left = Math.max(0, BATTLE_MS - elapsed);
-    this.bar.setScale(left / BATTLE_MS, 1).setFillStyle(left < 10_000 ? C.red : C.gold);
+    this.bar.set(left / BATTLE_MS, left < 10_000 ? C.red : C.gold);
     this.sides.forEach((s, i) => {
       if (s.done) return;
       const picked = s.hand?.length ?? 0;
@@ -170,8 +171,10 @@ export abstract class BattleScene extends BaseScene {
   }
 
   protected onAction(a: Action, pad: number): void {
-    if (this.phase === 'result') { if (a === 'ok') this.leave(); return; }
-    if (this.phase === 'clash') { if (a === 'ok' && this.now - this.clashAt > SKIP_GUARD_MS) this.showCard(); return; }
+    // Player 1 moves things along once both words are in.
+    const go = a === 'ok' && padSeats.may(0, pad);
+    if (this.phase === 'result') { if (go) this.leave(); return; }
+    if (this.phase === 'clash') { if (go && this.now - this.clashAt > SKIP_GUARD_MS) this.showCard(); return; }
     if (this.phase !== 'spell') return;
     const move = padMove(a, pad);
     if (move) this.act(move);
@@ -191,8 +194,12 @@ export abstract class BattleScene extends BaseScene {
     if (this.phase !== 'spell' || s.done || !s.hand?.ready || !s.hand.word) return;
     const { word } = s.hand;
     if (shared.lex.has(word)) { play('good'); this.lockIn(i, word, this.now - this.startedAt); return; }
-    s.strikes++; play('bad'); this.flinch(i);
-    if (s.strikes >= MAX_STRIKES) { this.lockIn(i, '', BATTLE_MS); s.status.setText('Three bad words. Out of this one!'); return; }
+    s.strikes++;
+    const out = s.strikes >= MAX_STRIKES;
+    // Someone who strikes out against a second player looks just like someone who has played.
+    if (out && this.duo) { play('good'); this.lockIn(i, '', BATTLE_MS); return; }
+    play('bad'); this.flinch(i);
+    if (out) { this.lockIn(i, '', BATTLE_MS); s.status.setText('Three bad words. Out of this one!'); return; }
     s.status.setText(`${word.toUpperCase()} is not a word!  Strike ${s.strikes} of ${MAX_STRIKES}`);
     s.hand.lock(LOCK_MS);
   }
@@ -216,8 +223,13 @@ export abstract class BattleScene extends BaseScene {
     s.answer = word ? { word, score: scoreWord(word), timeMs, solvedAll: word.length === RACK_SIZE } : NO_ANSWER;
     s.done = true;
     s.hand!.enabled = false;
-    if (word) this.cheer(i);
-    s.status.setText(word ? 'Word locked in!' : 'No word this time');
+    if (this.duo) {
+      // Nothing may give away the word, its length or its worth, or even whether there is one.
+      s.hand!.mask(); s.status.setText('Done! Hidden until you both are');
+    } else {
+      if (word) this.cheer(i);
+      s.status.setText(word ? 'Word locked in!' : 'No word this time');
+    }
     if (this.settle()) return;
     if (this.sides[1 - i].hand) return;
     // The rival's real time still decides ties; only the wait is shortened.

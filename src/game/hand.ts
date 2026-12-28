@@ -75,6 +75,16 @@ export class Hand {
     Phaser.Utils.Array.Shuffle(this.order); play('tick'); this.paint();
   }
 
+  /** Turns every letter face down, so that nobody can tell what was played. */
+  mask(): void {
+    this.enabled = false; this.marker.setVisible(false); this.root.setAlpha(1);
+    this.picked = []; this.order.sort((a, b) => a - b); this.paint();
+    for (const { box, img } of [...this.cards, ...this.slots]) {
+      box.each((o: Phaser.GameObjects.Image) => o.setVisible(o === img));
+      img.setTexture('toy-card-back');
+    }
+  }
+
   /** Everything except submitting, which each scene judges for itself. */
   apply(action: Exclude<HandAction, 'submit' | 'quit'>): void {
     if (action === 'left' || action === 'right') this.move(action === 'left' ? -1 : 1);

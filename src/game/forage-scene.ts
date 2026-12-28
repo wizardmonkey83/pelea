@@ -6,7 +6,7 @@ import { Hand } from './hand.ts';
 import { keyMove, padMove, type Move } from './player-input.ts';
 import { play } from './sfx.ts';
 import { shared, type Seat } from './state.ts';
-import { C, H, W, hex, label, panel } from './theme.ts';
+import { C, Gauge, H, W, hex, label, panel, stand, title } from './theme.ts';
 import { toy } from './toy.ts';
 
 const LOCK_MS = 1500;
@@ -20,7 +20,7 @@ export class ForageScene extends BaseScene {
   private d!: ForageData;
   private hand!: Hand;
   private note!: Phaser.GameObjects.Text;
-  private bar!: Phaser.GameObjects.Rectangle;
+  private bar!: Gauge;
   /** Set on the first frame after opening: a scene's clock is stale until it has updated once. */
   private startedAt: number | null = null;
   private lastBeep = 0;
@@ -34,18 +34,17 @@ export class ForageScene extends BaseScene {
     this.finished = false; this.startedAt = null; this.lastBeep = 0;
     const [a, b] = this.d.rivals.map((s) => s.animal), top = this.add.container(0, 0);
     top.add([
-      this.add.rectangle(W / 2, H / 2, W, H, C.ink, 0.28).setInteractive(),
-      panel(this, W / 2, H / 2, WIDE, TALL, C.panel, C.gold),
+      this.add.rectangle(W / 2, H / 2, W, H, 0x0c1030, 0.45).setInteractive(),
+      panel(this, W / 2, H / 2, WIDE, TALL), stand(this, W / 2 - 455, TOP + 246, 170, a.colour), stand(this, W / 2 + 455, TOP + 246, 170, b.colour),
       toy(this, a.id, TOP + 250, 0.66, false, 'idle').setX(W / 2 - 455), toy(this, b.id, TOP + 250, 0.66, true, 'idle').setX(W / 2 + 455),
-      label(this, W / 2, TOP + 80, `${a.name} and ${b.name} are battling`, 42, C.gold),
-      this.add.rectangle(W / 2, TOP + 142, BAR_W + 8, 28, C.ink),
+      title(this, W / 2, TOP + 78, `${a.name} and ${b.name} are battling`, 42),
+      (this.bar = new Gauge(this, W / 2, TOP + 146, BAR_W, 20)).root,
       label(this, W / 2, TOP + 212, 'Free word! Spell anything to gather berries', 30, C.cream),
     ]);
-    this.bar = this.add.rectangle(W / 2 - BAR_W / 2, TOP + 142, BAR_W, 20, C.gold).setOrigin(0, 0.5);
     this.note = label(this, W / 2, TOP + 655, '', 42, C.gold).setStroke(hex(C.ink), 10);
     this.hand = new Hand(this, W / 2, TOP + 530, SLOTS, this.d.rack, RACK_SIZE, 1.15);
     this.hand.enabled = true;
-    const all = [top, this.hand.root, this.bar];
+    const all = [top, this.hand.root];
     all.forEach((o) => o.setAlpha(0));
     this.softenMap(() => this.tweens.add({ targets: all, alpha: 1, duration: 220 }));
   }
@@ -75,7 +74,7 @@ export class ForageScene extends BaseScene {
     if (!this.hand.enabled) return;
     this.startedAt ??= this.now;
     const { lengthMs } = this.d, left = Math.max(0, lengthMs - (this.now - this.startedAt));
-    this.bar.setScale(left / lengthMs, 1).setFillStyle(left < 5000 ? C.red : C.gold);
+    this.bar.set(left / lengthMs, left < 5000 ? C.red : C.gold);
     if (left > 0 && left < 5000 && Math.ceil(left / 1000) !== this.lastBeep) { this.lastBeep = Math.ceil(left / 1000); play('hurry'); }
     if (left === 0) this.answer(shared.lex.has(this.hand.word) ? this.hand.word : '');
   }

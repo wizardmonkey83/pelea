@@ -5,7 +5,7 @@ import { pads, seats } from './controllers.ts';
 import { prompt } from './hints.ts';
 import { holdMusic } from './music.ts';
 import { play } from './sfx.ts';
-import { C, H, W, button, label } from './theme.ts';
+import { C, H, W, button, drawn, label, panel, place, title } from './theme.ts';
 
 /** Ignore the keyboard briefly, so someone still typing cannot dismiss this by accident. */
 const KEY_GUARD_MS = 1000;
@@ -32,9 +32,11 @@ export class PauseScene extends BaseScene {
     this.setupInput();
     this.queue = []; this.openFor = 0;
     holdMusic(true);
-    this.add.rectangle(W / 2, H / 2, W, H, C.night).setInteractive();
-    this.title = label(this, W / 2, 330, '', 76, C.gold);
-    this.body = label(this, W / 2, 470, '', 38);
+    this.add.zone(W / 2, H / 2, W, H).setInteractive();
+    place(this, W / 2, H / 2, drawn(this, 'ui-night', W, H, (c) => { const g = c.createRadialGradient(W / 2, H * 0.45, 80, W / 2, H / 2, W * 0.62); g.addColorStop(0, '#34437f'); g.addColorStop(1, '#10152f'); c.fillStyle = g; c.fillRect(0, 0, W, H); }));
+    panel(this, W / 2, H / 2 + 30, 1120, 760);
+    this.title = title(this, W / 2, 290, 'Paused', 84);
+    this.body = label(this, W / 2, 440, '', 38).setLineSpacing(8);
     this.count = label(this, W / 2, 620, '', 150, C.gold);
     this.prompt = this.add.container(0, 0, [
       prompt(this, W / 2, 640, 'A', 'Carry on with a controller', 34, true),

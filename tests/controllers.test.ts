@@ -58,6 +58,17 @@ describe('controllers', () => {
     s.use(null);
     expect([s.lost([]), s.device(0)]).toEqual([[], 'keys']);
   });
+  it('keeps two players on the devices they joined with', () => {
+    const s = new PadSeats();
+    s.pair(1, 0); s.begin(true, [0, 1]);
+    expect([s.playerOf(1), s.playerOf(0)]).toEqual([0, 1]);
+    s.end(); s.pair(null, null); s.begin(true, [0, 1]);
+    expect(s.split).toBe(true);
+    s.end(); s.pair(0, null);
+    expect([s.may(0, 0), s.may(0, -1), s.may(1, -1), s.typist]).toEqual([true, false, true, 1]);
+    s.end();
+    expect(s.may(0, 3), 'menus answer to anyone').toBe(true);
+  });
   it('forgets everyone between matches', () => {
     const s = match(true, [0, 1]);
     s.end();

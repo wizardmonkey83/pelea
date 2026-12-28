@@ -38,6 +38,33 @@ const SOUNDS: Record<string, Note[]> = {
   clash: [[90, 0, 0.18], [140, 0.05, 0.12]],
 };
 
+/** Cartoon noises for the end of a battle: a tone sliding from one pitch to another, and a rush of noise. */
+const STUNTS: Record<string, { slide?: [from: number, to: number, length: number, shape?: OscillatorType]; rush?: [length: number, volume: number, cutoff: number] }> = {
+  boom: { slide: [150, 38, 0.4, 'sine'], rush: [0.45, 0.4, 700] },
+  splat: { slide: [420, 90, 0.12, 'sine'], rush: [0.16, 0.22, 1500] },
+  roar: { slide: [170, 62, 1, 'sawtooth'], rush: [1, 0.3, 520] },
+  snap: { slide: [900, 120, 0.09], rush: [0.2, 0.4, 2600] },
+  clang: { slide: [1240, 1180, 0.7, 'triangle'], rush: [0.12, 0.25, 3000] },
+  fall: { slide: [1500, 260, 0.75, 'sine'] },
+  leap: { slide: [240, 1300, 0.45, 'sine'] },
+  boing: { slide: [130, 620, 0.3, 'triangle'], rush: [0.08, 0.2, 1200] },
+  bonk: { slide: [760, 330, 0.1, 'triangle'] },
+  dig: { rush: [0.3, 0.16, 800] },
+};
+export function stunt(name: keyof typeof STUNTS): void {
+  const ctx = audio();
+  if (isMuted() || !ctx) return;
+  try {
+    const { slide, rush } = STUNTS[name], t = ctx.currentTime;
+    if (rush) noise(ctx.destination, t, ...rush);
+    if (!slide) return;
+    const [from, to, length, shape = 'square'] = slide, osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = shape; osc.frequency.setValueAtTime(from, t); osc.frequency.exponentialRampToValueAtTime(to, t + length);
+    gain.gain.setValueAtTime(shape === 'sine' || shape === 'triangle' ? 0.16 : 0.06, t); gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+    osc.connect(gain).connect(ctx.destination); osc.start(t); osc.stop(t + length);
+  } catch { /* Sound is optional. */ }
+}
+
 export function play(name: keyof typeof SOUNDS): void {
   const ctx = audio();
   if (isMuted() || !ctx) return;

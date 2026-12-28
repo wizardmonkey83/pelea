@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { ANIMALS } from '../core/animals.ts';
-import { C, hex, label } from './theme.ts';
-import { toy } from './toy.ts';
+import { C, TILE, hex, label, plate, stand, tint } from './theme.ts';
+import { headOf, toy } from './toy.ts';
 
 export interface Hero { key: string; mood: 'happy' | 'sad' | 'calm' }
 export interface CardLook { tone: 'win' | 'lose' | 'draw'; left?: Hero; right?: Hero }
@@ -22,13 +22,17 @@ export function popIn(scene: Phaser.Scene, card: Phaser.GameObjects.Container, c
 }
 
 function hero(scene: Phaser.Scene, card: Phaser.GameObjects.Container, x: number, y: number, { key, mood }: Hero, flip: boolean): void {
-  // Each stands in front of a disc of its own colour.
-  card.add([scene.add.circle(x, y - 14, 104, mood === 'sad' ? 0xb9ada6 : ANIMALS.find((a) => a.id === key)!.colour), scene.add.circle(x, y - 14, 88, 0xffffff, 0.22), scene.add.ellipse(x, y + 82, 130, 22, 0x5a3524, 0.3)]);
+  // Each stands before a disc of its own colour, on a stand to match.
+  const colour = mood === 'sad' ? 0xa9adc0 : ANIMALS.find((a) => a.id === key)!.colour;
+  card.add([scene.add.circle(x, y - 14, 106, tint(colour, -0.25)), scene.add.circle(x, y - 14, 99, tint(colour, 0.45)), scene.add.circle(x, y - 14, 84, tint(colour, 0.68)), stand(scene, x, y + 80, 170, colour)]);
   const body = scene.add.container(x, y);
-  body.add(toy(scene, key, 84, 0.72, flip, mood === 'happy' ? 'cheer' : mood === 'sad' ? 'dizzy' : 'idle')); card.add(body);
-  const crownX = key === 'croc' ? -4 : 6;
+  const who = toy(scene, key, 84, 0.72, flip, mood === 'happy' ? 'cheer' : mood === 'sad' ? 'dizzy' : 'idle'), { crown, face } = headOf(scene, key), cell = 0.72 * 320, side = flip ? -1 : 1;
+  body.add(who); card.add(body);
   if (mood === 'happy') {
-    body.add(scene.add.image(flip ? crownX : -crownX, -128, 'toy-crown').setScale(0.875));
+    // The crown sits on the head, and goes wherever it goes.
+    const hat = scene.add.image(0, 0, 'toy-crown').setScale(0.875).setOrigin(0.5, 0.8); body.add(hat);
+    const wear = () => { const [hx, hy, tilt] = crown[(who.anims.currentFrame!.index - 1) % crown.length]; hat.setPosition(side * hx * cell, who.y + hy * cell).setAngle(side * tilt); };
+    wear(); who.on('animationupdate', wear);
     scene.tweens.add({ targets: body, y: y - 26, duration: 260, yoyo: true, repeat: -1, ease: 'Quad.easeOut' });
   }
   if (mood === 'sad') {
@@ -36,7 +40,7 @@ function hero(scene: Phaser.Scene, card: Phaser.GameObjects.Container, x: number
     const stars = [0, 1, 2].map(() => scene.add.image(0, 0, 'toy-star').setScale(0.5));
     body.add(stars);
     const spin = { a: 0 };
-    const place = () => stars.forEach((s, i) => { const a = spin.a + (i * Math.PI * 2) / 3; s.setPosition(Math.cos(a) * 74, -118 + Math.sin(a) * 16).setAlpha(Math.sin(a) < -0.3 ? 0.45 : 1); });
+    const place = () => stars.forEach((s, i) => { const a = spin.a + (i * Math.PI * 2) / 3; s.setPosition(side * face[0] * cell + Math.cos(a) * 74, who.y + (face[1] - face[2] * 0.8) * cell + Math.sin(a) * 16).setAlpha(Math.sin(a) < -0.3 ? 0.45 : 1); });
     place();
     scene.tweens.add({ targets: spin, a: Math.PI * 2, duration: 1700, repeat: -1, onUpdate: () => { if (body.active) place(); } });
   }
@@ -52,9 +56,8 @@ function confetti(scene: Phaser.Scene, card: Phaser.GameObjects.Container, x: nu
 const TITLES = { win: { fill: 0xffc83d, edge: 0x8a3d12 }, lose: { fill: 0xc9d6f2, edge: 0x3d4a73 }, draw: { fill: 0xfff1cf, edge: 0x5a3524 } } as const;
 /** Draws a result card: one big cream tile, like the letters, with the title standing on its top edge. The caller adds its own text and buttons. */
 export function dressCard(scene: Phaser.Scene, card: Phaser.GameObjects.Container, x: number, y: number, w: number, h: number, title: string, look: CardLook): void {
-  const top = y - h / 2, left = x - w / 2, r = 48, { fill, edge } = TITLES[look.tone];
-  card.add(scene.add.graphics().fillStyle(C.ink, 0.3).fillRoundedRect(left - 4, top + 26, w + 8, h, r).fillStyle(0xd99a4e).fillRoundedRect(left, top + 14, w, h, r)
-    .fillStyle(0xffeec9).fillRoundedRect(left, top, w, h, r).fillStyle(0xfffaf0).fillRoundedRect(left + 10, top + 8, w - 20, h - 22, r - 8));
+  const top = y - h / 2, left = x - w / 2, { fill, edge } = TITLES[look.tone];
+  card.add(plate(scene, x, y + 8, w, h + 16, TILE));
   if (look.left) hero(scene, card, left + HERO_W / 2 + 18, y + 24, look.left, false);
   if (look.right) hero(scene, card, left + w - HERO_W / 2 - 18, y + 24, look.right, true);
   // Long titles shrink to fit the card, and stand clear of the crowns.
