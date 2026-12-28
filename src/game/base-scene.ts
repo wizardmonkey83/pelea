@@ -29,7 +29,7 @@ const HOW_TO: [string, string][] = [
   ['End turn', 'Press E, or Y on a controller. Each of your patches grows by one animal, up to 8.'],
   ['Stampede', 'Keep winning with the same squad to earn bonus animals when your turn ends.'],
   ['Helpers', 'Words fill your basket with berries. A full basket, or an 8-letter word, earns a helper to call into battle.'],
-  ['Rivals', 'Every animal has its own IQ. The higher it is, the longer its words and the faster it finds them.'],
+  ['Rivals', 'Every animal has its own IQ. A low one sticks to short, common words; the highest uses every letter it can and knows the whole dictionary.'],
   ['Tug-of-war', 'Every word you claim pulls the rope, and nobody can claim it twice. Using all 8 letters scores double. Drag the other team into the pit.'],
 ];
 

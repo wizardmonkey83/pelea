@@ -25,8 +25,18 @@ levels.forEach((level, i) => {
 });
 
 const blocked = new Set<string>(require('naughty-words').en);
+// Slurs and crude words that the package leaves out, and other forms of ones it has.
+const RUDE = new RegExp(`^(${[
+  'abos?', 'boches?', 'bohunks?', 'buckras?', 'chink(s|y|ier)?', 'chinam[ae]n', 'cholos?', 'coloreds', 'cool(y|ies?)', 'dago(e?s)?', 'dark(e?y|eys|ies?)', 'golliwogs?', 'gooks?',
+  'goys?', 'gyp(s|ped|pers?|ping)?', 'haoles?', 'hebes?', 'honk(y|ies?)', 'injuns?', 'japs?', 'jew(s|ed|ing)?', 'jigaboos?', 'kaff?irs?', 'kanakas?', 'krauts?', 'mongols?', 'mulattos?', 'nazi.*',
+  'niggards?', 'octoroons?', 'ofays?', 'polacks?', 'quadroons?', 'redskins?', 'sambos?', 'sheen(y|ies)', 'shegetz', 'shiksas?', 'shylock.*', 'spicks?', 'squaws?', 'welsh(ed|ers?|es|ing)?', 'wogs?', 'wops?', 'yids?',
+  'catamites?', 'd[iy]key', 'dyke[ds]?', 'fagg.*', 'fagot.*', 'homos?', 'homosex', 'lesbos?', 'lez.*', 'poof(s|y|tahs?|ters?)', 'queers',
+  'cretins?', 'crippl.*', 'gimp.*', 'midgets?', 'retard(s|ed|ers?)?', 'spaz.*',
+  '(out)?bitch.*', 'boob(ed|ies?|ing|ish)', 'bugger.*', 'cummers?', 'dick(ed|ing)', 'dildoes?', 'fellat.*', 'fuck.*', 'jisms?', 'molest.*', 'orgies', 'piss.*', 'porn.*', 'rap(ed|ers?|ing|ists?)', 'shit(head|ted|tier|ting)',
+  'slut.*', 'sodom.*', 'titt(y|ies?)', 'whor(ed?|es|edom|eson|ing|ish)',
+].join('|')})$`);
 const isBlocked = (w: string) =>
-  blocked.has(w) || blocked.has(w.replace(/s$/, '')) || blocked.has(w.replace(/es$/, ''));
+  blocked.has(w) || blocked.has(w.replace(/s$/, '')) || blocked.has(w.replace(/es$/, '')) || RUDE.test(w);
 
 const words = readFileSync(CACHE, 'utf8').split(/\s+/).filter((w) => /^[a-z]{2,8}$/.test(w));
 const lines = words.map((w) => `${w}${isBlocked(w) ? 9 : (tierOf.get(w) ?? 8)}`);

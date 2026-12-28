@@ -9,7 +9,7 @@ import {
 import { BIOMES, MAP_H, MAP_W, SAVANNA, buildTerrain, drawOrder } from '../src/core/map.ts';
 import { makeRng } from '../src/core/rng.ts';
 import { ROPE, TUG_MS, TUG_RACK_MS, Tug, tugScore } from '../src/core/tug.ts';
-import { Lexicon, canSpell, scoreWord, sharedLetters } from '../src/core/words.ts';
+import { FAIR_TIER, Lexicon, NEVER_CHOSEN, RACK_SIZE, canSpell, scoreWord, sharedLetters } from '../src/core/words.ts';
 
 const lex = new Lexicon(readFileSync('public/data/words.txt', 'utf8'));
 const ans = (score: number, timeMs = 1000, solvedAll = false): Answer => ({ word: 'x', score, timeMs, solvedAll });
@@ -162,6 +162,26 @@ describe('ai', () => {
       expect(results[i + 1].score).toBeGreaterThan(results[i].score);
       expect(results[i + 1].time).toBeLessThan(results[i].time);
     });
+  });
+
+  it('spreads the animals from very easy to very hard', () => {
+    const rng = makeRng(4), first = ANIMALS[0], last = ANIMALS.at(-1)!;
+    let rare = 0;
+    for (let i = 0; i < 200; i++) {
+      const rack = lex.dealRack(makeRng(i + 1)), squad = 3 + (i % 6), known = lex.solve(rack, squad).filter((c) => c.tier < NEVER_CHOSEN);
+      expect(answerBattle(lex, rack, squad, first, rng).word.length).toBeLessThanOrEqual(4);
+      const { word, solvedAll } = answerBattle(lex, rack, squad, last, rng);
+      // The hardest uses every letter it is allowed whenever any word does.
+      if (known.some((c) => c.word.length === squad)) expect(word).toHaveLength(squad);
+      expect(solvedAll).toBe(squad === RACK_SIZE);
+      if (known.find((c) => c.word === word)!.tier > FAIR_TIER) rare++;
+    }
+    expect(rare).toBeGreaterThan(100);
+  });
+  it('never lets a rival play a slur or a crude word', () => {
+    const banned = [...'gyp dago wog spaz whored molest retard fucker'.split(' ')];
+    for (const w of banned) { expect(lex.has(w)).toBe(true); expect(lex.solve(w).find((c) => c.word === w)!.tier).toBe(NEVER_CHOSEN); }
+    for (const a of ANIMALS) expect(a.maxTier).toBeLessThan(NEVER_CHOSEN);
   });
 
   it.each([2, 3, 4])('only plays legal words and moves in whole %i-player matches', (players) => {

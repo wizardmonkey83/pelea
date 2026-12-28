@@ -5,18 +5,26 @@ import { RACK_SIZE, type Candidate, type Lexicon } from './words.ts';
 
 const noticeChance = ({ notice, falloff }: Animal, length: number): number => Math.min(0.95, notice * falloff ** (length - 4));
 
-/** Runs down the best words it knows and plays the first one it happens to notice. */
-export function chooseWord<T extends Candidate>(known: T[], animal: Animal, rng: Rng): T | null {
-  const usable = known.filter((c) => c.tier <= animal.maxTier);
-  return usable.find((c) => rng() < noticeChance(animal, c.word.length)) ?? usable.at(-1) ?? null;
+/** Runs down the best words it knows and plays the first one it happens to notice. A thorough animal always uses `full` letters if it can. */
+export function chooseWord<T extends Candidate>(known: T[], animal: Animal, rng: Rng, full = RACK_SIZE): T | null {
+  const usable = known.filter((c) => c.tier <= animal.maxTier && c.word.length <= animal.longest);
+  const noticed = (words: T[]) => words.find((c) => rng() < noticeChance(animal, c.word.length));
+  if (animal.thorough) {
+    const filled = usable.filter((c) => c.word.length === full);
+    // Of words worth the same it shows off the rarest, which `solve` lists last.
+    if (filled.length) { const { score } = noticed(filled) ?? filled[0]; return filled.filter((c) => c.score === score).at(-1)!; }
+  }
+  return noticed(usable) ?? usable.at(-1) ?? null;
 }
+
+/** How long an animal takes to find a word, which grows with its length. */
+export const huntMs = (animal: Animal, letters: number, rng: Rng): number => animal.thinkMs * (0.6 + rng() * 0.8) * (0.55 + letters * 0.09);
 
 export function answerBattle(lex: Lexicon, rack: string, squad: number, animal: Animal, rng: Rng): Answer {
   if (squad < 2) return NO_ANSWER;
-  const choice = chooseWord(lex.solve(rack, squad), animal, rng);
+  const choice = chooseWord(lex.solve(rack, squad), animal, rng, squad);
   if (!choice) return NO_ANSWER;
-  const timeMs = animal.thinkMs * (0.6 + rng() * 0.8) * (0.55 + choice.word.length * 0.09);
-  return { word: choice.word, score: choice.score, timeMs, solvedAll: choice.word.length === RACK_SIZE };
+  return { word: choice.word, score: choice.score, timeMs: huntMs(animal, choice.word.length, rng), solvedAll: choice.word.length === RACK_SIZE };
 }
 
 /** Rough odds from squad sizes alone; an extra letter matters less once squads are large. */
@@ -47,7 +55,7 @@ export function decide(g: Conquest, animal: Animal, rng: Rng): Decision {
       const streak = g.stampede?.patch === from ? 0.25 : 0;
       // Marching out leaves one animal behind, which hurts most next to a strong rival.
       const exposed = g.neighbours[from].filter((n) => n !== to && g.patches[n].owner !== g.turn).length;
-      const value = chance + streak - exposed * 0.12 * animal.caution + g.patches[to].squad.length * 0.03 + rng() * 0.1;
+      const value = chance + streak - exposed * 0.12 * animal.caution + g.patches[to].squad.length * 0.03 + rng() * animal.whim;
       if (value > bestValue) { bestValue = value; best = { type: 'attack', from, to }; }
     }
   }

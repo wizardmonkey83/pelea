@@ -46,6 +46,8 @@ export class TugScene extends BaseScene {
   private duo = false;
   private hands: Hand[] = [];
   private playing = false;
+  /** The word a rival is about to play, and when. */
+  private aiWord: string | null = null;
   private aiAt = 0;
   private lastBeep = 0;
   private clock!: Phaser.GameObjects.Text;
@@ -150,12 +152,12 @@ export class TugScene extends BaseScene {
 
   private planAi(): void {
     const { animal } = this.setup.seats[1];
-    this.aiAt = this.now + this.tug.aiPause(animal);
+    this.aiWord = this.tug.aiWord(animal);
+    this.aiAt = this.now + this.tug.aiPause(animal, this.aiWord);
   }
   private aiMove(): void {
-    const { animal } = this.setup.seats[1];
-    const word = this.tug.aiWord(animal);
-    if (word && this.tug.submit(1, word) === 'claimed') this.claimed(1);
+    // Someone quicker may have played its word in the meantime.
+    if (this.aiWord && this.tug.submit(1, this.aiWord) === 'claimed') this.claimed(1);
     this.planAi();
   }
 
