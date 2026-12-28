@@ -4,10 +4,12 @@ import { BIOMES } from '../core/map.ts';
 import { BaseScene, type Action } from './base-scene.ts';
 import { choice, settle, slots, step, type Slot } from './choice.ts';
 import { seats as padSeats, type Device } from './controllers.ts';
+import { openDictionary } from './dictionary.ts';
 import { chip } from './hints.ts';
 import { play } from './sfx.ts';
 import { makeSeat, type MatchSetup } from './state.ts';
 import { PLAYER_COLOURS } from './join-scene.ts';
+import { T } from './text.ts';
 import { C, FACE, W, backdrop, button, drawn, framed, hex, label, place, plate, soften, spot, stand, tint, title, type Look } from './theme.ts';
 import { toy } from './toy.ts';
 
@@ -36,14 +38,18 @@ export class SetupScene extends BaseScene {
   private hints!: Phaser.GameObjects.Container;
   /** The devices the hints were last drawn for. */
   private hinted = '';
+  /** Set while the match waits for its words. */
+  private waiting = false;
+  private note!: Phaser.GameObjects.Text;
   constructor() { super('setup'); }
 
   create(): void {
     this.setupInput();
-    this.all = slots(); settle(this.all); this.at = 0; this.hinted = '';
+    this.all = slots(); settle(this.all); this.at = 0; this.hinted = ''; this.waiting = false;
     this.map = backdrop(this, `toy-menu-${BIOMES[choice.biome].id}`);
-    title(this, W / 2, 80, choice.duo ? 'Choose your animals' : choice.game === 'tug' ? 'Choose your rival' : 'Choose your rivals', 66);
+    title(this, W / 2, 80, choice.duo ? T.chooseAnimals : choice.game === 'tug' ? T.chooseRival : T.chooseRivals, 66);
     this.cards = this.add.container(0, 0); this.hints = this.add.container(0, 1034);
+    this.note = label(this, W / 2, 868, '', 30, C.gold).setStroke(hex(C.ink), 9).setDepth(10);
     this.paint();
   }
 
@@ -65,6 +71,7 @@ export class SetupScene extends BaseScene {
   }
   private steer(player: number, a: Action): void {
     const by = a === 'up' ? -1 : 1;
+    if (this.waiting && a !== 'back') return;
     if (player === 1) {
       if (a === 'up' || a === 'down' || a === 'left' || a === 'right') this.change(1, a === 'left' ? -1 : by);
       return;
@@ -86,11 +93,24 @@ export class SetupScene extends BaseScene {
     this.at = to; play('tick'); this.paint();
   }
   private change(card: number, by: 1 | -1): void {
+    if (this.waiting) return;
     if (card === this.all.length) choice.biome = (choice.biome + by + BIOMES.length) % BIOMES.length; else step(this.all, card, by);
     play('pick'); this.paint();
   }
 
+  /** Starts the match, once the words of its language are in. */
   private launch(): void {
+    if (this.waiting) return;
+    this.waiting = true; this.note.setText('');
+    // Usually they are, and the note is never seen.
+    const slow = this.time.delayedCall(150, () => this.note.setText(T.loadingWords));
+    openDictionary().then(() => { if (this.waiting && this.scene.isActive()) this.begin(); }, (err: unknown) => {
+      console.error(err);
+      if (!this.waiting || !this.scene.isActive()) return;
+      slow.remove(); this.waiting = false; this.note.setText(T.noWords); play('bad');
+    });
+  }
+  private begin(): void {
     const biome = BIOMES[choice.biome], seats = this.all.flatMap((s) => { const a = s.get(); return a === null ? [] : [makeSeat(ANIMALS[a], s.player)]; });
     play('good');
     this.scene.start(choice.game, { seats, biome } satisfies MatchSetup);
@@ -102,7 +122,7 @@ export class SetupScene extends BaseScene {
     const n = this.all.length + 1;
     for (let i = 0; i < n; i++) this.card(i, W / 2 + (i - (n - 1) / 2) * PITCH);
     this.map.setTexture(soften(this, `toy-menu-${BIOMES[choice.biome].id}`));
-    this.cards.add(button(this, W / 2, 942, 440, 'Play', () => this.launch(), { h: 96, size: 44, face: this.at === n ? { ...FACE.on, glow: C.gold } : FACE.on }));
+    this.cards.add(button(this, W / 2, 942, 440, T.play, () => this.launch(), { h: 96, size: 44, face: this.at === n ? { ...FACE.on, glow: C.gold } : FACE.on }));
   }
   /** An animal's own backcloth: rays of its colour, brightest behind it. */
   private cloth(x: number, colour: number): Phaser.GameObjects.Image {
@@ -131,27 +151,27 @@ export class SetupScene extends BaseScene {
     const zone = this.add.zone(x, MID, WIDE, TALL).setInteractive({ useHandCursor: true });
     // The top half of a card steps back, and the bottom half forward.
     zone.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!second) this.at = i; this.change(i, spot(p).y < MID ? -1 : 1); });
-    const tab = () => add(plate(this, x, TOP + 2, 210, 56, lit ? { top: tint(colour, 0.2), bottom: colour, edge: 0xffffff, line: 3, r: 24, shade: 0.35 } : { top: 0x5a6db0, bottom: 0x3d4c88, edge: 0x9fb0ea, line: 3, r: 24, shade: 0.35 }), label(this, x, TOP, slot?.name ?? 'Map', 28, lit ? 0x3a1c0c : C.cream));
+    const tab = () => add(plate(this, x, TOP + 2, 210, 56, lit ? { top: tint(colour, 0.2), bottom: colour, edge: 0xffffff, line: 3, r: 24, shade: 0.35 } : { top: 0x5a6db0, bottom: 0x3d4c88, edge: 0x9fb0ea, line: 3, r: 24, shade: 0.35 }), label(this, x, TOP, slot?.name ?? T.map, 28, lit ? 0x3a1c0c : C.cream));
     const ends = () => { add(this.arrow(x, TOP + 62, true, lit ? colour : null), this.arrow(x, TOP + TALL - 4, false, lit ? colour : null), zone); tab(); };
     if (!slot) {
       const biome = BIOMES[choice.biome], high = 500;
-      add(framed(this, x, TOP + 14 + high / 2, VIEW.w, high, `toy-menu-${biome.id}`, { r: 24, zoom: 1.04, focus: [0.5, 0.52] }), ...biome.name.split(' ').map((word, k) => title(this, x, TOP + 566 + k * 46, word, 40)));
+      add(framed(this, x, TOP + 14 + high / 2, VIEW.w, high, `toy-menu-${biome.id}`, { r: 24, zoom: 1.04, focus: [0.5, 0.52] }), ...T.biomes[biome.id].name.split(' ').map((word, k) => title(this, x, TOP + 566 + k * 46, word, 40)));
       ends(); return;
     }
     const a = slot.get();
     if (a === null) {
       add(place(this, x, VIEW.y, drawn(this, 'ui-nobody', VIEW.w, VIEW.h, (c) => { c.fillStyle = 'rgba(14,18,46,.5)'; c.strokeStyle = '#6f82c4'; c.lineWidth = 4; c.setLineDash([18, 13]); c.beginPath(); c.roundRect(3, 3, VIEW.w - 6, VIEW.h - 6, 22); c.fill(); c.stroke(); c.setLineDash([]); c.lineCap = 'round'; c.lineWidth = 12; c.beginPath(); c.moveTo(VIEW.w / 2 - 34, VIEW.h / 2); c.lineTo(VIEW.w / 2 + 34, VIEW.h / 2); c.moveTo(VIEW.w / 2, VIEW.h / 2 - 34); c.lineTo(VIEW.w / 2, VIEW.h / 2 + 34); c.stroke(); })),
-        label(this, x, TOP + 452, 'Nobody', 38, C.mist), label(this, x, TOP + 498, 'Add another rival', 22, C.mist));
+        label(this, x, TOP + 452, T.nobody, 38, C.mist), label(this, x, TOP + 498, T.addRival, 22, C.mist));
       ends(); return;
     }
-    const { id, name, title: kind, blurb, iq, colour: own } = ANIMALS[a], rival = slot.player === null, feet = TOP + 366;
+    const { id, name, iq, colour: own } = ANIMALS[a], { kind, blurb } = T.animals[id], rival = slot.player === null, feet = TOP + 366;
     add(this.cloth(x, own), stand(this, x, feet - 8, 200, own), toy(this, id, feet, 0.92, !!i, 'idle').setX(x));
-    add(title(this, x, TOP + 434, name, 42), label(this, x, TOP + 476, kind.replace(/^the /, '').toUpperCase(), 21, C.mist).setLetterSpacing(4));
+    add(title(this, x, TOP + 434, name, 42), label(this, x, TOP + 476, kind.toUpperCase(), 21, C.mist).setLetterSpacing(4));
     let y = TOP + 520;
     if (rival) {
       // How clever it is, as a number and a bar.
       const w = WIDE - 150, share = (iq - IQ.from) / (IQ.to - IQ.from), left = x - (WIDE - 56) / 2;
-      add(label(this, left, y, `IQ ${iq}`, 28, C.gold, 0), place(this, left + 98 + w / 2, y + 1, drawn(this, `ui-iq-${iq}`, w, 20, (c) => {
+      add(label(this, left, y, `${T.iq} ${iq}`, 28, C.gold, 0), place(this, left + 98 + w / 2, y + 1, drawn(this, `ui-iq-${iq}`, w, 20, (c) => {
         c.fillStyle = 'rgba(10,12,36,.75)'; c.beginPath(); c.roundRect(0, 0, w, 20, 10); c.fill(); const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#63c46f'); g.addColorStop(0.55, '#ffc857'); g.addColorStop(1, '#e8503f'); c.fillStyle = g; c.beginPath(); c.roundRect(3, 3, (w - 6) * share, 14, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.roundRect(6, 5, (w - 12) * share, 4, 2); c.fill();
       })));
       y += 32;
@@ -169,10 +189,10 @@ export class SetupScene extends BaseScene {
     const press = (key: string, pad: boolean) => { x += chip(this, this.hints, key, x, 0, 21, pad) + 8; };
     devices.forEach((device, player) => {
       const [move, next, start, back] = KEYS[device], pad = device === 'pad';
-      if (choice.duo) word(`Player ${player + 1}:`, PLAYER_COLOURS[player]);
-      move.forEach((k) => press(k, pad)); word(player ? 'Your animal' : 'Choose');
+      if (choice.duo) word(`${T.player(player + 1)}:`, PLAYER_COLOURS[player]);
+      move.forEach((k) => press(k, pad)); word(player ? T.yourAnimal : T.choose);
       if (player) return;
-      press(next, pad); word('Next'); press(start, pad); word('Play'); press(back, pad); word('Back');
+      press(next, pad); word(T.next); press(start, pad); word(T.play); press(back, pad); word(T.back);
       x += choice.duo ? 40 : 0;
     });
     this.hints.setX((W - x + 26) / 2);

@@ -3,15 +3,17 @@ import { answerBattle, wantsHelper } from '../core/ai.ts';
 import {
   MAX_STRIKES, NO_ANSWER, callHelper, canCallHelper, isWalkover, resolveBattle, type Answer, type BattleResult, type Conquest,
 } from '../core/conquest.ts';
-import { RACK_SIZE, scoreWord } from '../core/words.ts';
+import { RACK_SIZE } from '../core/words.ts';
 import { BaseScene, type Action } from './base-scene.ts';
 import type { Hero } from './cards.ts';
 import type { Hand } from './hand.ts';
 import { seats as padSeats } from './controllers.ts';
 import { keyMove, padMove, type Move } from './player-input.ts';
 import { duckMusic, playMusic } from './music.ts';
+import type { Duel } from './recap.ts';
 import { play } from './sfx.ts';
-import { isDuo, keyOf, shared, type MatchSetup, type Seat } from './state.ts';
+import { isDuo, keyOf, shared, written, type MatchSetup, type Seat } from './state.ts';
+import { T } from './text.ts';
 import { C, H, W, title, type Gauge } from './theme.ts';
 
 export const BATTLE_MS = 45_000;
@@ -22,8 +24,6 @@ const SKIP_GUARD_MS = 700;
 const QUIT_MS = 2500;
 
 export interface BattleData extends MatchSetup { g: Conquest; from: number; to: number; done: (r: BattleResult, duel?: Duel) => void }
-/** The letters a duel was fought over, and what was played. */
-export interface Duel { racks: string[]; words: string[] }
 
 /** Side 0 is the player, or player 1; side 1 is the rival, or player 2. */
 export interface Side { patch: number; seat: Seat; answer: Answer; done: boolean; strikes: number; hand: Hand | null; status: Phaser.GameObjects.Text; shown: number; /** When this player last asked to give up. */ quitAt: number }
@@ -66,7 +66,7 @@ export abstract class BattleScene extends BaseScene {
 
     this.sides.forEach((s, i) => {
       if (s.seat.human === null && canCallHelper(g, s.patch) && wantsHelper(this.size(s.patch), this.size(this.sides[1 - i].patch))) {
-        callHelper(g, s.patch); s.status.setText(`${s.seat.animal.name} calls a helper!`);
+        callHelper(g, s.patch); s.status.setText(T.callsHelper(s.seat.animal.name));
       }
     });
     this.drawCrowd(true);
@@ -96,9 +96,9 @@ export abstract class BattleScene extends BaseScene {
     if (!me || me.seat.human === null) { this.countdown(); return; }
     if (!canCallHelper(g, me.patch)) { this.askHelper(i + 1); return; }
     const { helpers } = g.players[g.patches[me.patch].owner];
-    this.choose(this.duo ? `${this.name(i)}, call a helper?` : 'Call a helper?',
-      `You have ${helpers}. Helpers add a letter and stay with the squad.\nYour squad: ${this.size(me.patch)}     Rival squad: ${this.size(foe.patch)}`,
-      ['Call helper', 'Save it'], (pick) => {
+    this.choose(T.callAsk(this.duo ? this.name(i) : null),
+      T.callAbout(helpers, this.size(me.patch), this.size(foe.patch)),
+      [T.callHelper, T.saveIt], (pick) => {
         if (pick === 0) { callHelper(g, me.patch); play('good'); this.drawCrowd(); }
         this.askHelper(i + 1);
       }, undefined, { player: i });
@@ -118,7 +118,7 @@ export abstract class BattleScene extends BaseScene {
     this.time.addEvent({ delay: 600, repeat: 2, callback: () => {
       n--; play('tick');
       if (n > 0) { this.flash(`${n}`, 860, 130, 600); return; }
-      this.begin(); this.flash('Spell!', this.duo ? 540 : 385, 90, 650);
+      this.begin(); this.flash(T.spell, this.duo ? 540 : 385, 90, 650);
     } });
   }
 
@@ -132,7 +132,7 @@ export abstract class BattleScene extends BaseScene {
       if (s.seat.human === null) { s.answer = answerBattle(shared.lex, this.racks[i], limit, s.seat.animal, Math.random); return; }
       s.hand = this.dealHand(i, limit);
       s.hand.enabled = true;
-      s.status.setText(this.duo ? `Player ${i + 1}: use up to ${limit} letters` : `Use up to ${limit} letters`);
+      s.status.setText(T.useUpTo(limit, this.duo ? i + 1 : null));
     });
   }
 
@@ -158,7 +158,7 @@ export abstract class BattleScene extends BaseScene {
     if (s.done) return;
     s.done = true;
     this.cheer(i);
-    s.status.setText(`${this.name(i)} is ready!`);
+    s.status.setText(T.isReady(this.name(i)));
     play('hurry');
     this.settle();
   }
@@ -199,8 +199,8 @@ export abstract class BattleScene extends BaseScene {
     // Someone who strikes out against a second player looks just like someone who has played.
     if (out && this.duo) { play('good'); this.lockIn(i, '', BATTLE_MS); return; }
     play('bad'); this.flinch(i);
-    if (out) { this.lockIn(i, '', BATTLE_MS); s.status.setText('Three bad words. Out of this one!'); return; }
-    s.status.setText(`${word.toUpperCase()} is not a word!  Strike ${s.strikes} of ${MAX_STRIKES}`);
+    if (out) { this.lockIn(i, '', BATTLE_MS); s.status.setText(T.struckOut); return; }
+    s.status.setText(T.strike(word, s.strikes, MAX_STRIKES));
     s.hand.lock(LOCK_MS);
   }
 
@@ -210,25 +210,25 @@ export abstract class BattleScene extends BaseScene {
     if (this.duo) {
       // A dialog would stop the other player from spelling, so this takes a second press instead.
       if (this.now - s.quitAt < QUIT_MS) { this.lockIn(i, '', BATTLE_MS); return; }
-      s.quitAt = this.now; s.status.setText('Press again to give up'); play('undo');
+      s.quitAt = this.now; s.status.setText(T.againToQuit); play('undo');
       return;
     }
     // The clock keeps running, so nobody can pause to think.
-    this.choose('Give up this battle?', 'The clock is still running.', ['Keep spelling', 'Give up'], (pick) => { if (pick === 1 && this.phase === 'spell' && !s.done) this.lockIn(i, '', BATTLE_MS); }, 0);
+    this.choose(T.quitAsk, T.clockRuns, [T.keepSpelling, T.giveUp], (pick) => { if (pick === 1 && this.phase === 'spell' && !s.done) this.lockIn(i, '', BATTLE_MS); }, 0);
   }
 
   protected lockIn(i: number, word: string, timeMs: number): void {
     const s = this.sides[i];
     this.dialog?.close();
-    s.answer = word ? { word, score: scoreWord(word), timeMs, solvedAll: word.length === RACK_SIZE } : NO_ANSWER;
+    s.answer = word ? { word, score: shared.lex.score(word), timeMs, solvedAll: word.length === RACK_SIZE } : NO_ANSWER;
     s.done = true;
     s.hand!.enabled = false;
     if (this.duo) {
       // Nothing may give away the word, its length or its worth, or even whether there is one.
-      s.hand!.mask(); s.status.setText('Done! Hidden until you both are');
+      s.hand!.mask(); s.status.setText(T.hidden);
     } else {
       if (word) this.cheer(i);
-      s.status.setText(word ? 'Word locked in!' : 'No word this time');
+      s.status.setText(word ? T.locked : T.nothing);
     }
     if (this.settle()) return;
     if (this.sides[1 - i].hand) return;
@@ -264,25 +264,24 @@ export abstract class BattleScene extends BaseScene {
     this.time.delayedCall(revealed + 350, () => this.clash(r.recruits, walkover));
 
     const you = (i: number) => i === 0 && !this.duo;
+    /** Who a line is about: nobody by name if it is you. */
+    const whom = (i: number) => (you(i) ? null : this.name(i));
     const lines: string[] = [];
-    if (walkover) lines.push('A lone animal cannot hold a patch.');
-    else if (a.score === d.score && a.score > 0) lines.push(`Tied on points - the faster word wins\n(${(Math.min(a.timeMs, d.timeMs) / 1000).toFixed(1)}s vs ${(Math.max(a.timeMs, d.timeMs) / 1000).toFixed(1)}s)`);
+    if (walkover) lines.push(T.lone);
+    else if (a.score === d.score && a.score > 0) lines.push(T.tied((Math.min(a.timeMs, d.timeMs) / 1000).toFixed(1), (Math.max(a.timeMs, d.timeMs) / 1000).toFixed(1)));
     else {
       const [top, low] = [this.sides[winner].answer, this.sides[1 - winner].answer];
-      if (top.word && low.word) lines.push(`${top.word.toUpperCase()} beats ${low.word.toUpperCase()} by ${top.score - low.score}`);
-      else lines.push(top.word ? `${top.word.toUpperCase()} goes unanswered!` : 'Nobody found a word, so the defenders hold.');
+      if (top.word && low.word) lines.push(T.beats(written(top.word), written(low.word), top.score - low.score));
+      else lines.push(top.word ? T.unanswered(written(top.word)) : T.nobodyFound);
     }
-    if (r.recruits) lines.push(`${you(winner) ? 'You gain' : `${this.name(winner)} gains`} ${r.recruits} recruit${r.recruits > 1 ? 's' : ''}!`);
-    if (r.stampedeBonus && this.sides[attackSide].seat.human !== null) lines.push(`Stampede! +${r.stampedeBonus} at the end of the turn`);
-    if (r.stampedeLost) lines.push(`${you(attackSide) ? 'Your' : `${this.name(attackSide)}'s`} stampede is over.`);
+    if (r.recruits) lines.push(T.recruits(whom(winner), r.recruits));
+    if (r.stampedeBonus && this.sides[attackSide].seat.human !== null) lines.push(T.bonusSoon(r.stampedeBonus));
+    if (r.stampedeLost) lines.push(T.stampedeOver(whom(attackSide)));
     this.sides.forEach((s, i) => {
       const n = r.helpersEarned[i === attackSide ? 'attacker' : 'defender'];
-      if (n && s.seat.human !== null) lines.push(`${you(i) ? 'You earned' : `${this.name(i)} earned`} ${n} helper${n > 1 ? 's' : ''}!`);
+      if (n && s.seat.human !== null) lines.push(T.earned(whom(i), n));
     });
-    if (best) {
-      const who = this.duo ? this.name(pupil) : 'You';
-      lines.push(this.sides[pupil].answer.score >= best.score ? `${who} found a top word!` : `${who} could have played ${best.word.toUpperCase()} for ${best.score}`);
-    }
+    if (best) lines.push(this.sides[pupil].answer.score >= best.score ? T.topWord(whom(pupil)) : T.couldHave(whom(pupil), written(best.word), best.score));
 
     this.showCard = () => {
       if (this.phase !== 'clash') return;
@@ -290,7 +289,7 @@ export abstract class BattleScene extends BaseScene {
       this.time.removeAllEvents();
       this.lineUp(r.recruits);
       const good = this.duo || winner === 0;
-      this.drawCard(you(winner) ? 'You win!' : `${this.name(winner)} wins${this.duo ? '!' : ''}`, good ? 'win' : 'lose', lines);
+      this.drawCard(you(winner) ? T.youWin : this.duo ? T.winsLoud(this.name(winner)) : T.wins(this.name(winner)), good ? 'win' : 'lose', lines);
       duckMusic(1100); play(good ? 'win' : 'lose');
     };
   }
@@ -303,6 +302,7 @@ export abstract class BattleScene extends BaseScene {
     this.result = null;
     this.scene.resume('conquest');
     this.scene.stop();
-    done(r, this.spelled ? { racks: [...new Set(this.racks)], words: this.sides.map((s) => s.answer.word) } : undefined);
+    const played = this.sides.map((s, i) => ({ who: i || this.duo ? this.name(i) : T.you, colour: s.seat.animal.colour, word: s.answer.word }));
+    done(r, this.spelled ? { racks: [...new Set(this.racks)], played } : undefined);
   }
 }

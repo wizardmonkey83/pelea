@@ -1,0 +1,686 @@
+against: in opposition to, or touching
+although: in spite of the fact that
+am: form of "be" used with "I"
+amid: in the middle of
+amidst: in the middle of
+among: surrounded by, or in a group with
+amongst: surrounded by, or in a group with
+an: "a", as used before a vowel sound
+and: joins words or ideas together
+any: one or some, no matter which
+anybody: any person
+anyone: any person
+anything: any thing at all
+anytime: whenever you like
+as: in the same way, or while
+at: used to say where or when
+because: for the reason that
+by: next to, or through the work of
+cannot: is not able to
+could: was able to, or might
+during: all through a length of time
+else: other, or otherwise
+everyone: every person
+for: meant to help, or in place of
+from: starting at
+he: that man or boy
+her: that woman or girl, or belonging to her
+hers: belonging to that woman or girl
+herself: that same woman or girl
+hes: more than one male
+him: that man or boy
+himself: that same man or boy
+his: belonging to that man or boy
+how: in what way
+hows: the ways things are done
+if: on condition that
+ifs: conditions or doubts
+in: inside, or during
+into: to the inside of
+is: form of "be" used with "he", "she" or "it"
+it: that thing
+its: belonging to that thing
+itself: that same thing
+me: the person speaking
+my: belonging to the person speaking
+myself: the person speaking, and nobody else
+nor: and not either
+of: belonging to, or made from
+oh: cry of surprise, joy or pain
+ohs: cries of surprise
+on: touching the top of, or working
+onto: to a place on top of
+or: joins two choices
+others: the remaining people or things
+ought: has a duty to
+our: belonging to us
+ours: belonging to us
+per: for each
+she: that woman or girl
+shes: more than one female
+shall: is going to
+should: has a duty to
+since: from then until now, or because
+so: therefore, or to such a degree
+than: compared with
+that: the one over there, or already mentioned
+the: that particular one
+their: belonging to them
+theirs: belonging to them
+them: those people or things
+these: the ones here
+they: those people or things
+this: the one here
+those: the ones over there
+to: in the direction of
+toward: in the direction of
+towards: in the direction of
+until: up to the time when
+up: to a higher place
+ups: good times, as in "ups and downs"
+upon: on top of
+us: the speaker and others
+versus: against
+via: by way of
+we: the speaker and others
+what: which thing
+whats: things that are asked about
+when: at what time
+whens: times that things happen
+whenever: at any time that
+where: in what place
+wheres: places that things happen
+whereas: but on the other hand
+whereat: at which place
+whereby: by means of which
+wherein: in which
+whereof: of which
+whereon: on which
+whether: if, out of two choices
+which: what one
+whilst: during the time that
+whither: to what place
+who: what person
+whoever: any person that
+whom: what person, as the object of a verb
+whomever: any person that, as the object of a verb
+whose: belonging to what person
+with: accompanied by
+without: not having
+would: was going to, or wanted to
+you: the person spoken to
+your: belonging to the person spoken to
+yours: belonging to the person spoken to
+yourself: the person spoken to, and nobody else
+oneself: a person's own self
+thee: old word for "you"
+thine: old word for "yours"
+thy: old word for "your"
+thyself: old word for "yourself"
+ye: old word for "you"
+thou: old word for "you"
+hath: old form of "has"
+doth: old form of "does"
+saith: old form of "says"
+shalt: old form of "shall", used with "thou"
+art: work made to be beautiful or moving
+unto: old word for "to"
+prithee: old way to say "please"
+methinks: old way to say "I think"
+begone: old way to say "go away"
+albeit: although
+beside: next to
+circa: at about the time of
+lest: for fear that
+qua: in the role of
+sans: without
+ere: before, in poems
+neath: beneath, in poems
+tho: although, for short
+thru: through, for short
+fro: away, as in "to and fro"
+aa: rough, crumbly kind of lava
+ab: muscle of the belly
+ad: advertisement, for short
+ads: advertisements, for short
+ae: Scots word for "one"
+ag: farming, for short
+ah: sound of understanding or pleasure
+aha: cry of someone who has just found out
+ai: three-toed sloth
+al: Indian mulberry tree
+ar: the letter R
+aw: sound of disappointment or sympathy
+ax: tool for chopping wood
+ay: yes, in a vote
+ba: the soul, in ancient Egypt
+bi: having two sides or both kinds
+bo: friend, in old slang
+da: father, to some
+de: of, in names from French or Spanish
+ed: schooling, for short
+ef: the letter F
+eh: what did you say?
+el: elevated railway
+em: width of the letter M in print
+en: width of the letter N in print
+er: sound of someone hesitating
+es: the letter S
+et: ate, as some people say it
+ex: former husband, wife or partner
+fa: fourth note of the scale
+ha: sound of laughter or triumph
+hah: sound of surprise or triumph
+hey: call to get attention
+hi: hello
+hm: sound of someone thinking
+ho: call to get attention, or a deep laugh
+huh: sound of confusion
+id: the part of the mind full of raw wishes
+jo: Scots word for a sweetheart
+ka: the spirit, in ancient Egypt
+la: sixth note of the scale
+li: Chinese measure of distance, about half a kilometre
+lo: look!
+ma: mother
+mas: mothers
+mi: third note of the scale
+mm: sound of pleasure or agreement
+mo: moment, for short
+mu: Greek letter M
+na: no
+nah: no, in casual speech
+ne: born with the name of
+no: the opposite of yes
+nope: no, in casual speech
+nu: Greek letter N
+od: natural force once thought to be in all things
+oe: whirlwind of the Faroe Islands
+oho: cry of someone who has just found out
+om: sound chanted while meditating
+oop: to join together, in old Scots
+op: operation, for short
+os: a bone
+ouch: cry of pain
+ow: cry of pain
+oy: cry of dismay
+pa: father
+pe: Hebrew letter P
+pi: number of times a circle's width goes round it, about 3.14
+re: about, or the second note of the scale
+sh: be quiet!
+si: seventh note of the scale, now "ti"
+ta: thank you, in Britain
+ti: seventh note of the scale
+uh: sound of someone hesitating
+um: sound of someone hesitating
+un: one, as in "a good un"
+ut: first note of the scale, now "do"
+wo: old spelling of "woe"
+xi: Greek letter X
+xu: coin of Vietnam
+ya: you, in casual speech
+yep: yes, in casual speech
+yip: short, sharp bark
+yo: call to get attention
+yup: yes, in casual speech
+ahoy: call to another ship
+alleluia: song or cry of praise
+amen: said at the end of a prayer
+avast: stop, to a sailor
+aye: yes, in a vote
+ayes: votes in favour
+bah: sound of scorn
+blimey: British cry of surprise
+boohoo: sound of loud crying
+brr: sound of someone cold
+eureka: cry of someone who has just found the answer
+gee: mild cry of surprise
+gimme: give me, in casual speech
+golly: mild cry of surprise
+gosh: mild cry of surprise
+heck: mild word for "hell"
+hoo: cry of joy or surprise
+humph: snort of doubt or scorn
+jeez: cry of surprise or annoyance
+noes: votes against
+oops: said after a small mistake
+phooey: sound of disgust or disbelief
+pooh: sound of scorn
+pow: sound of a punch in a comic
+pshaw: sound of disbelief
+psst: sound to get attention quietly
+shh: be quiet!
+ugh: sound of disgust
+whee: cry of delight
+whew: sound of relief
+whoa: stop, to a horse
+wow: cry of wonder
+yippee: cry of joy
+yuck: sound of disgust
+yucky: disgusting
+yuk: loud laugh
+yum: sound of someone enjoying food
+achoo: sound of a sneeze
+tallyho: cry of a hunter who has seen the fox
+criteria: standards for judging something
+daft: silly
+genocide: the killing of a whole people
+outdated: no longer in use or in fashion
+overlong: too long
+pend: to wait to be decided
+racial: to do with race
+keyword: word that is the key to a code or a search
+kidney: organ that cleans the blood
+condom: thin rubber sheath used as a contraceptive
+obscene: offensive and indecent
+amoral: having no sense of right and wrong
+antennae: feelers on an insect's head
+bani: more than one ban, a coin of Romania
+bowel: part of the gut
+brandied: soaked in brandy
+bisexual: attracted to more than one sex
+broad: wide
+cognac: fine French brandy
+castoff: something thrown away or handed down
+cherubim: angels
+chastity: keeping away from sex
+crunchy: making a crisp noise when chewed
+defense: protection from attack
+disuse: state of not being used
+enema: liquid put into the bowel to empty it
+emphasis: special importance or stress
+exotic: from far away, and strange or exciting
+eyesore: something ugly to look at
+faeces: solid waste from the body
+feces: solid waste from the body
+fiddly: small and awkward to handle
+forbear: to hold back from doing something
+frostbit: harmed by the cold
+funny: making people laugh, or strange
+genera: groups of related species
+genital: to do with the sex organs
+gooey: soft and sticky
+gusty: windy in short bursts
+harlot: old word for a prostitute
+haughty: proud, and scornful of others
+hearty: warm, loud and cheerful
+indices: more than one index
+ins: people in power, as in "ins and outs"
+juice: liquid from fruit
+loony: crazy
+lowdown: the true facts
+midwife: person who helps women give birth
+mistype: to press the wrong key
+motley: made of many different kinds or colours
+opaque: that light cannot pass through
+ova: egg cells
+perspire: to sweat
+psych: to get ready in the mind, or unsettle someone
+quiz: test of knowledge
+runt: smallest of a litter
+sadistic: taking pleasure in cruelty
+savvy: knowing and practical
+sheaf: bundle of cut stalks or papers
+solid: firm, and not hollow
+spore: tiny cell that grows into a fern or a fungus
+sweaty: wet with sweat
+tong: Chinese secret society
+trapdoor: door in a floor or ceiling
+trendy: very fashionable
+truant: child who stays away from school
+urine: liquid waste from the body
+vulgar: rude and in bad taste
+artsy: showing off an interest in art
+biggie: something big or important
+bigmouth: person who cannot keep a secret
+brothel: house of prostitution
+carryout: food bought to eat elsewhere
+coed: for both men and women
+copter: helicopter
+costar: actor who shares the lead
+coworker: person you work with
+deadpan: with no expression at all
+dicey: risky
+dis: to insult, for short
+doggone: mild word for "damned"
+dorky: silly and unfashionable
+estrogen: female sex hormone
+exec: executive, for short
+faecal: to do with solid waste from the body
+fart: to let gas out of the bowels
+fer: "for", as some people say it
+flextime: working hours that you can choose
+floozy: woman thought too free with men
+footsie: secret touching of feet under a table
+geeky: keen on technology, and awkward
+gimmicky: relying on a trick to get attention
+glitzy: showy and glamorous
+gringo: foreigner, in Latin America
+handpick: to choose with care
+hokey: corny, or plainly false
+jeer: to mock out loud
+joyride: fast drive for fun, often in a stolen car
+kiddo: friendly name for a child
+klutzy: clumsy
+layaway: paying bit by bit before taking goods home
+legit: honest and lawful, for short
+lib: liberation, for short
+libido: desire for sex
+manic: wildly excited
+markdown: cut in price
+mayday: call for help from a ship or plane
+munchies: snacks, or a sudden wish for them
+nerdy: brainy and awkward
+partway: some of the way
+persona: character a person shows to others
+phobic: having a strong fear
+pinup: picture of someone attractive
+pogrom: organised attack on a group of people
+pointy: with a sharp end
+pompom: fluffy ball used as decoration
+prep: to prepare, for short
+preppy: neat and expensive, like a private school pupil
+ragtag: messy and mixed
+ref: referee, for short
+rehab: treatment for people with an addiction
+ribald: rude in a funny way
+showbiz: the entertainment business
+standout: someone much better than the rest
+stat: number that sums up facts, for short
+surefire: certain to work
+telethon: very long television show that raises money
+temp: worker who fills in for a while
+toasty: pleasantly warm
+tokenism: doing the least needed to look fair
+tromp: to walk heavily
+upsurge: sudden increase
+upswing: move upwards
+waterbed: mattress filled with water
+wingtip: end of a wing
+addenda: things added at the end of a book
+amatory: to do with love
+amour: love affair
+androgen: male sex hormone
+angora: soft wool from a rabbit or goat
+ankh: cross with a loop on top, from ancient Egypt
+antiwar: against war
+aplenty: in large amounts
+atwitter: nervous and excited
+bailout: rescue with money
+ballsy: brave and tough
+banjoist: person who plays the banjo
+baptist: person who baptises
+baseman: baseball player who guards a base
+bathmat: mat to stand on after a bath
+batty: slightly crazy
+betook: went, in old stories
+betake: to go, in old stories
+biathlon: race on skis with rifle shooting
+bidet: low basin for washing the bottom
+breathy: with the sound of breathing
+burnout: exhaustion from too much work
+byline: line that names a newspaper story's writer
+caplet: smooth, coated pill
+carb: food such as bread or pasta, for short
+carotid: large artery in the neck
+carpi: wrists
+caseload: amount of work for a doctor or lawyer
+castanet: shell clicked by a Spanish dancer
+clingy: sticking close, or too needy
+codex: ancient book written by hand
+coequal: equal with one another
+comedic: to do with comedy
+cornball: corny person
+cornrow: braid laid flat along the head
+crumby: full of crumbs
+cutesy: trying too hard to be cute
+cutup: person who clowns about
+daffy: silly
+deejay: person who plays records
+dharma: right way of living, in Hindu belief
+dilly: something remarkable
+divvy: to share out
+doggy: like a dog, or a child's name for one
+dormice: small rodents that sleep all winter
+doughty: brave and determined
+dowel: wooden peg that joins two pieces
+druid: priest of the ancient Celts
+ems: widths of the letter M in print
+erotica: art or writing about sex
+errata: list of mistakes in a book
+fanzine: magazine made by fans
+feta: white Greek cheese
+finny: having fins, or like a fish
+fluttery: moving with quick, light beats
+flyby: flight close past something
+freebase: to make a drug purer
+futz: to waste time
+gamete: egg or sperm cell
+gamin: street child
+giggly: laughing a lot in a silly way
+godhood: state of being a god
+guano: droppings of seabirds, used to feed plants
+halfback: football player behind the front line
+heehaw: sound made by a donkey
+henpeck: to nag a husband
+hoedown: party with square dancing
+hoodie: sweater with a hood
+hockshop: pawnshop
+horsey: like a horse, or fond of them
+humidor: box that keeps cigars moist
+hungover: feeling ill after too much drink
+hymen: thin skin at the opening of the vagina
+inboard: inside a boat
+inseam: inner seam of a trouser leg
+jape: joke or prank
+jinn: spirits in Arab stories
+junky: of poor quality
+keypunch: machine that made holes in computer cards
+kicky: lively and exciting
+kielbasa: spicy Polish sausage
+kook: strange person
+kooky: strange in a funny way
+kroner: money of Denmark and Norway
+kronor: money of Sweden
+laburnum: tree with hanging yellow flowers
+ladyship: title for a noblewoman
+laywoman: woman who is not a priest or an expert
+lecher: man who shows too much sexual interest
+legato: smoothly, in music
+legroom: space for your legs
+legwork: work that means going to many places
+lief: gladly
+limy: containing lime
+lire: old money of Italy
+loci: exact places
+loco: crazy
+longhair: person with long hair
+lorn: left alone and sad
+lowish: fairly low
+matzo: thin, crisp bread eaten at Passover
+menfolk: the men of a family or place
+menses: monthly flow of blood
+menswear: clothes for men
+mestizo: person of Spanish and Native American family
+midtown: middle part of a city
+midyear: middle of the year
+millage: tax rate counted in thousandths
+minutiae: small, unimportant details
+miscue: to make a mistake, or miss a signal
+monsieur: French for "mister"
+moonshot: flight to the moon
+mukluk: soft boot worn in the Arctic
+mullah: Muslim teacher
+musicale: evening of music at someone's home
+nodal: to do with a point where lines meet
+noel: Christmas
+nonuser: person who does not use something
+noontime: midday
+nova: star that suddenly grows brighter
+noway: not at all
+nuance: very slight difference
+nutmeat: part of a nut that you eat
+obeisant: showing deep respect
+orc: ugly monster in stories
+ordure: dung or filth
+overbook: to sell more places than there are
+oversell: to praise too much, or sell too many
+palazzo: large, grand building in Italy
+paleface: white person, in old westerns
+patina: green film on old bronze
+peptic: to do with digestion
+pharaoh: king of ancient Egypt
+piebald: having patches of two colours
+piker: person who does things in a small, mean way
+pippin: kind of apple
+playact: to pretend
+poppa: father
+portage: carrying a boat over land
+prequel: story set before another one
+presto: very fast, or a magician's word
+protozoa: tiny creatures of a single cell
+punchy: having a strong effect
+putrefy: to rot
+quanta: smallest amounts of energy
+quavery: shaky, like a nervous voice
+quoit: ring thrown over a peg in a game
+quoth: said, in old stories
+raga: pattern of notes in Indian music
+raggedy: old and torn
+randy: eager for sex
+returnee: person who comes back
+riffraff: people thought worthless
+riven: split apart
+roadshow: show that travels from place to place
+roadwork: repairs to a road
+roger: message received, on a radio
+rowel: small wheel with points on a spur
+sally: to rush out suddenly
+sandhog: worker who digs tunnels under water
+satay: grilled meat on a stick with peanut sauce
+scumbag: unpleasant person
+scuzzy: dirty and unpleasant
+sequitur: something that follows logically
+sexy: attractive in an exciting way
+shah: king of Iran
+shim: thin piece that fills a gap
+shoptalk: talk about work
+showoff: person who wants to be admired
+shrive: to forgive someone's sins
+sim: game that imitates real life
+skivvy: to do boring housework
+slangy: full of slang
+sleaze: dirty, dishonest behaviour
+slinky: smooth and close-fitting
+slumlord: landlord of very poor housing
+smarten: to make neater or cleverer
+snippy: short and rude
+snowshed: roof that keeps snow off a railway
+sortie: quick attack
+splotchy: covered in marks
+spindle: rod that something turns on
+spumoni: Italian ice cream in layers
+squirmy: wriggling
+styli: needles for writing or playing records
+subplot: smaller story inside a main one
+subteen: child nearly in its teens
+summitry: holding of meetings between leaders
+swirly: with twisting shapes
+tableaux: living pictures made by still actors
+tenon: end of a piece of wood that fits in a slot
+textural: to do with how a surface feels
+tingly: prickling slightly
+titmouse: tiny songbird
+toke: puff of a cigarette
+tony: stylish and expensive
+torque: force that makes something turn
+trifecta: bet on the first three in a race
+tryst: secret meeting of lovers
+ultra: person with extreme views
+umbilici: navels
+umiak: open boat covered with skins, from the Arctic
+ump: umpire, for short
+unbidden: not asked for or invited
+uneaten: left on the plate
+unfetter: to set free
+unlatch: to open by lifting a latch
+unquote: said at the end of a quotation
+unsnap: to undo a snap
+unstop: to clear a blockage
+urethra: tube that carries urine out of the body
+vector: to steer by radio
+veep: vice president, in casual speech
+venality: readiness to take bribes
+venereal: passed on by sex
+viburnum: shrub with white flowers
+wack: very bad, in slang
+wale: raised mark left by a whip
+weepy: ready to cry
+wile: trick to fool someone
+wimple: cloth worn round a nun's head
+window: opening in a wall with glass in it
+yule: Christmas
+yuletide: Christmas time
+zing: lively, sharp quality
+zonked: very tired
+bub: friendly name for a man
+bendy: easy to bend
+clumpy: in thick lumps
+cowpat: flat pile of cow dung
+dang: mild word for "damn"
+filo: very thin pastry
+forkful: as much as a fork holds
+hayride: ride on a wagon full of hay
+kilted: wearing a kilt
+lippy: cheeky
+mouthy: talking too much
+nae: Scots word for "no" or "not"
+nowt: nothing, in northern England
+pinewood: forest of pines
+skint: having no money, in Britain
+squelchy: soft and wet to walk on
+tattie: Scots word for a potato
+trug: shallow garden basket
+turbo: engine part that adds power
+twirly: full of twists
+wellie: rubber boot, in Britain
+whinge: to complain
+yellowy: slightly yellow
+caravel: small, fast sailing ship of long ago
+chemo: strong drugs against cancer, for short
+clew: ball of thread, or the corner of a sail
+fajita: strips of meat in a tortilla
+hiragana: set of Japanese letters
+kanji: Chinese characters used in Japanese
+quinoa: seed eaten like rice
+tapa: small Spanish snack
+tilapia: freshwater fish that people eat
+warmish: fairly warm
+wingding: lively party
+french: to do with France or its language
+bawdy: rude in a cheerful way
+eave: edge of a roof that hangs over the wall
+eke: to make something last, as in "eke out"
+fiche: sheet of film holding tiny pages
+hove: moved into view, of a ship
+inbreed: to breed from close relatives
+sheave: wheel with a groove for a rope
+wist: knew, in old stories
+wot: know, in old stories
+fie: old cry of disgust
+lechery: too much interest in sex
+spake: old form of "spoke"
+begat: was the father of, in old stories
+corpora: large collections of writing
+crackup: breakdown or crash
+legman: reporter who gathers news on foot
+gird: to put a belt round
+nondairy: made without milk
+satanism: worship of the devil
+turd: piece of dung
+uncalled: not asked for, as in "uncalled for"
+sexily: in an attractive, exciting way
+bordello: house of prostitution
+monies: amounts of money
+workfare: work done in return for state aid

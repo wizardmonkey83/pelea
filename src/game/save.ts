@@ -1,16 +1,17 @@
-export interface Options { sound: boolean; music: boolean }
+import type { Language } from '../core/definitions.ts';
+
+export interface Options { sound: boolean; music: boolean; language: Language }
 const KEY = 'pelea-save';
 
 function read(): Options {
-  try {
-    const { options } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { options?: Partial<Options> };
-    return { sound: options?.sound !== false, music: options?.music !== false };
-  } catch { return { sound: true, music: true }; }
+  let was: Partial<Options> = {};
+  try { was = (JSON.parse(localStorage.getItem(KEY) ?? '{}') as { options?: Partial<Options> }).options ?? {}; } catch { /* Nothing kept, or nothing readable. */ }
+  return { sound: was.sound !== false, music: was.music !== false, language: was.language === 'es' ? 'es' : 'en' };
 }
 const saved = read();
 
 export const options = (): Options => saved;
-export function setOption(name: keyof Options, on: boolean): void {
-  saved[name] = on;
+export function setOption<K extends keyof Options>(name: K, value: Options[K]): void {
+  saved[name] = value;
   try { localStorage.setItem(KEY, JSON.stringify({ options: saved })); } catch { /* Private browsing: choices last for this visit only. */ }
 }

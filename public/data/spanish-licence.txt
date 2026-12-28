@@ -1,0 +1,19 @@
+Pelea's Spanish word lists are not covered by the same terms as the rest of the game.
+
+words-es.txt
+  Licence: GNU General Public License, version 3 or later (see gpl-3.0.txt).
+  Made from:
+  - RLA-ES, the Spanish spelling dictionary (https://github.com/sbosio/rla-es), by Santiago Bosio and contributors,
+    offered under the GPL 3, LGPL 3 or MPL 1.1, and used here under the GPL 3.
+  - Spanish Wiktionary (https://es.wiktionary.org), by its contributors, CC BY-SA 4.0,
+    as extracted by Wiktextract (https://kaikki.org).
+  - FrequencyWords (https://github.com/hermitdave/FrequencyWords), by Hermit Dave, CC BY-SA 4.0,
+    counted from OpenSubtitles (https://www.opensubtitles.org).
+  Changes: only words of 2 to 8 letters are kept, accents are removed, and each word is marked with how common it is.
+
+definitions-es.txt
+  Licence: Creative Commons Attribution-ShareAlike 4.0 International (https://creativecommons.org/licenses/by-sa/4.0/).
+  Made from: Spanish Wiktionary, by its contributors, as extracted by Wiktextract.
+  Changes: one meaning is kept for each word and shortened to one line, and some were rewritten or added for the game.
+
+Both files come without any warranty. scripts/build-spanish.ts in https://github.com/wizardmonkey83/pelea rebuilds them.

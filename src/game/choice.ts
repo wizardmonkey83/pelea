@@ -1,4 +1,5 @@
 import { ANIMALS } from '../core/animals.ts';
+import { T } from './text.ts';
 
 /** Everything picked on the way to a match, kept so that the next one starts from the same choices. Animals and maps are numbered as in their lists. */
 export const choice = {
@@ -14,10 +15,10 @@ export interface Slot { name: string; player: 0 | 1 | null; optional: boolean; g
 
 /** Who takes part in the match being set up. */
 export function slots(): Slot[] {
-  const first: Slot = { name: choice.duo ? 'Player 1' : 'You', player: 0, optional: false, get: () => choice.animal, set: (a) => { choice.animal = a!; } };
-  if (choice.duo) return [first, { name: 'Player 2', player: 1, optional: false, get: () => choice.second, set: (a) => { choice.second = a!; } }];
+  const first: Slot = { name: choice.duo ? T.player(1) : T.you, player: 0, optional: false, get: () => choice.animal, set: (a) => { choice.animal = a!; } };
+  if (choice.duo) return [first, { name: T.player(2), player: 1, optional: false, get: () => choice.second, set: (a) => { choice.second = a!; } }];
   const rivals = choice.game === 'tug' ? [0] : [0, 1, 2];
-  return [first, ...rivals.map((i): Slot => ({ name: rivals.length > 1 ? `Rival ${i + 1}` : 'Rival', player: null, optional: i > 0, get: () => choice.rivals[i], set: (a) => { choice.rivals[i] = a; } }))];
+  return [first, ...rivals.map((i): Slot => ({ name: rivals.length > 1 ? T.rivalNumber(i + 1) : T.rival, player: null, optional: i > 0, get: () => choice.rivals[i], set: (a) => { choice.rivals[i] = a; } }))];
 }
 
 /** Steps a place on to the next animal nobody else has. An optional rival can also be nobody, which comes before the first animal. */

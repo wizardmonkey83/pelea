@@ -1,34 +1,40 @@
-import type { Candidate, Lexicon } from './words.ts';
+import { plain } from './words.ts';
 
-/** Words up to this tier are familiar enough to be worth showing. */
-const SHOW_TIER = 5;
+export type Language = 'en' | 'es';
 
-/** Whether one word is just a longer form of the other, as "pillaged" is of "pillage". */
-const akin = (a: string, b: string): boolean => Math.min(a.length, b.length) > 3 && (a.startsWith(b) || b.startsWith(a));
+/** How a word relates to its base, by the codes in the definitions files. */
+const RELATIONS: Record<Language, Record<string, string>> = {
+  en: {
+    p: 'plural of %', v: 'form of %', m: 'more %', s: 'most %', y: 'in a % way', n: 'being %', l: 'without %', k: 'like %', b: 'possible to %', e: 'a person or thing that can %', u: 'not %', r: 'to % again',
+  },
+  es: { p: 'plural de %', f: 'femenino de %', q: 'femenino plural de %', v: 'forma de %', r: 'participio de %', g: 'gerundio de %', d: 'diminutivo de %', a: 'variante de %' },
+};
 
-export interface Entry extends Candidate { meaning: string }
+interface Entry { /** With its accents. */ spelled: string; how: string; base: string; text: string }
 
-/** One short meaning for each familiar word. The file is built by scripts/build-definitions.ts. */
+/** One short meaning for each word. The files are built by scripts/build-definitions.ts and scripts/build-spanish.ts, and scripts/shared.ts describes them. */
 export class Definitions {
-  private entries = new Map<string, { base: string; meaning: string }>();
-  constructor(data: string) {
-    for (const line of data.split('\n')) {
-      const [word, base, meaning] = line.split('|');
-      if (meaning) this.entries.set(word, { base: base || word, meaning });
+  private entries = new Map<string, Entry>();
+  private relations: Record<string, string>;
+  constructor(data: string, language: Language = 'en') {
+    this.relations = RELATIONS[language];
+    this.add(data.split('\n'));
+  }
+  /** Takes in more of a file, so that a long one can be read a little at a time. */
+  add(lines: string[]): void {
+    for (const line of lines) {
+      const [text, base, words = ''] = line.split('|');
+      for (const entry of words.split(' ')) {
+        const [spelled, how = ''] = entry.split('/');
+        if (spelled) this.entries.set(plain(spelled), { spelled, how, base, text });
+      }
     }
   }
-  meaning(word: string): string | null { return this.entries.get(word)?.meaning ?? null; }
-
-  /** The best familiar words in some letters: any that use them all come first, then by score. Skips variants such as "beards" after "beard". */
-  best(lex: Lexicon, letters: string, count: number): Entry[] {
-    const shown = new Set<string>(), found: Entry[] = [];
-    const all = (c: Candidate) => Number(c.word.length === letters.length);
-    for (const c of lex.solve(letters).filter((w) => w.tier <= SHOW_TIER).sort((a, b) => all(b) - all(a) || b.score - a.score || a.tier - b.tier)) {
-      const entry = this.entries.get(c.word);
-      if (!entry || shown.has(entry.base) || found.some((f) => akin(f.word, c.word))) continue;
-      shown.add(entry.base); found.push({ ...c, meaning: entry.meaning });
-      if (found.length === count) break;
-    }
-    return found;
+  /** What a word means, or an empty string if that is not known. */
+  meaning(word: string): string {
+    const e = this.entries.get(word);
+    return e ? (e.how ? `${this.relations[e.how].replace('%', e.base)}: ` : '') + e.text : '';
   }
+  /** A word as it is properly written: tiles have no accents. */
+  spelling(word: string): string { return this.entries.get(word)?.spelled ?? word; }
 }

@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { keyName } from './text.ts';
 import { C, hex, label, panel } from './theme.ts';
 
 const FACE: Record<string, [fill: number, edge: number]> = {
@@ -7,7 +8,7 @@ const FACE: Record<string, [fill: number, edge: number]> = {
 
 /** Draws one button or key with its left edge at x, and returns its width. */
 export function chip(scene: Phaser.Scene, into: Phaser.GameObjects.Container, key: string, x: number, y: number, size: number, pad: boolean): number {
-  const text = label(scene, 0, y - 1, key, size);
+  const text = label(scene, 0, y - 1, keyName(key), size);
   const h = Math.round(size * 1.5), w = Math.max(h, Math.round(text.width + size * 0.9));
   const [fill, edge] = (pad && FACE[key]) || [0x4a5a96, 0xb4c0e6];
   into.add([panel(scene, x + w / 2, y, w, h, fill, edge), text.setX(x + w / 2)]);

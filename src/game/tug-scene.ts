@@ -9,7 +9,8 @@ import { Lens } from './lens.ts';
 import { duckMusic, playMusic } from './music.ts';
 import { keyMove, padMove, type Move } from './player-input.ts';
 import { play } from './sfx.ts';
-import { isDuo, keyOf, shared, type MatchSetup } from './state.ts';
+import { isDuo, keyOf, shared, written, type MatchSetup } from './state.ts';
+import { T } from './text.ts';
 import { C, Gauge, H, W, hex, label, panel, plate, title } from './theme.ts';
 import { World, lob } from './physics.ts';
 import { SOIL, Toon, dust, floor, loadMatch } from './toy.ts';
@@ -28,10 +29,9 @@ const END = FRONT + (TEAM - 1) * SPACE + TAIL;
 /** Pixels in the rope's picture per unit of its 12.8 length, and the size of the cloth's picture on screen. */
 const FINE = 2560 / 12.8, CLOTH = (1.1 * 106 * 0.85) / 256;
 const X = [W / 4, (W * 3) / 4], HUD = [110, W - 110];
-/** What each map drags the losers into, and its colours: filling, highlight and shadow. */
-const PITS: Record<Biome['id'], { name: string; colours: [number, number, number] }> = {
-  savanna: { name: 'mud', colours: [0x6b3f22, 0x8a5632, 0x4f2d18] }, tundra: { name: 'icy water', colours: [0x2f77a6, 0xdff3fc, 0x7fc4e6] },
-  jungle: { name: 'swamp', colours: [0x4a5a2c, 0x7fb04a, 0x33401f] }, desert: { name: 'quicksand', colours: [0xd0995a, 0xefc68a, 0xa96f38] },
+/** The colours of what each map drags the losers into: filling, highlight and shadow. */
+const PITS: Record<Biome['id'], [number, number, number]> = {
+  savanna: [0x6b3f22, 0x8a5632, 0x4f2d18], tundra: [0x2f77a6, 0xdff3fc, 0x7fc4e6], jungle: [0x4a5a2c, 0x7fb04a, 0x33401f], desert: [0xd0995a, 0xefc68a, 0xa96f38],
 };
 
 /** Half the width of the pit on screen, with its rim. */
@@ -93,8 +93,8 @@ export class TugScene extends BaseScene {
     this.stage();
     const text = title(this, W / 2, H / 2 + 105, '3', 130);
     const intro = this.add.container(0, 0, [
-      panel(this, W / 2, H / 2 + 20, 1280, 420), title(this, W / 2, H / 2 - 112, 'Tug-of-war', 76),
-      label(this, W / 2, H / 2 - 30, `Every word is a pull. Get ${ROPE} points ahead to drag them into the ${PITS[biome.id].name}`, 32), text,
+      panel(this, W / 2, H / 2 + 20, 1280, 420), title(this, W / 2, H / 2 - 112, T.games.tug.name, 76),
+      label(this, W / 2, H / 2 - 30, T.tugAbout(ROPE, T.pits[biome.id]), 32), text,
     ]).setDepth(200);
     let n = 3;
     this.time.addEvent({ delay: 800, repeat: 2, callback: () => {
@@ -122,7 +122,7 @@ export class TugScene extends BaseScene {
     seats.forEach(({ animal }, i) => {
       const x = HUD[i], out = i ? 1 : -1;
       // The ring shows how close they are to winning.
-      const b = badge(this, x, 76, animal, this.duo || i ? animal.name : 'You', { note: this.duo ? `Player ${i + 1}` : '', flip: i === 1, ring: C.gold }); b.root.setDepth(100); this.badges[i] = b;
+      const b = badge(this, x, 76, animal, this.duo || i ? animal.name : T.you, { note: this.duo ? T.player(i + 1) : '', flip: i === 1, ring: C.gold }); b.root.setDepth(100); this.badges[i] = b;
       this.totals.push(label(this, x - out * 82, 62, '0', 76, C.gold, i).setStroke(hex(C.ink), 14).setDepth(101));
       this.lists.push(label(this, x - out * 84, 124, '', 26, C.cream, i).setStroke(hex(C.ink), 9).setDepth(100));
       this.notes.push((this.duo || !i ? label(this, this.duo ? X[i] : W / 2, 708, '', 36, C.gold) : label(this, 1420, 262, '', 36, C.gold)).setStroke(hex(C.ink), 10).setDepth(100));
@@ -181,7 +181,7 @@ export class TugScene extends BaseScene {
     const { now } = this;
     for (const event of this.tug.update(now)) {
       if (event === 'over') { this.finish(); return; }
-      this.dealHands(); this.paint(); this.planAi(); play('tick'); this.notes.forEach((n) => n.setText('New letters!'));
+      this.dealHands(); this.paint(); this.planAi(); play('tick'); this.notes.forEach((n) => n.setText(T.newLetters));
     }
     if (!this.duo && now >= this.aiAt) this.aiMove();
     const secs = Math.ceil(this.tug.timeLeft(now) / 1000);
@@ -213,7 +213,7 @@ export class TugScene extends BaseScene {
     const { word } = hand, result = this.tug.submit(player, word);
     if (result === 'claimed') { hand.clear(); play('good'); this.claimed(player); return; }
     play('bad'); hand.lock(LOCK_MS);
-    this.notes[player].setText(`${word.toUpperCase()} is ${result === 'taken' ? 'already taken' : 'not a word'}`);
+    this.notes[player].setText(result === 'taken' ? T.taken(written(word)) : T.notWord(word));
   }
 
   /** A claimed word is a heave on the rope. */
@@ -221,7 +221,7 @@ export class TugScene extends BaseScene {
     this.shiver = 1;
     this.teams[player].forEach((t) => t.show('heave', 900, 'pull'));
     const { word, score } = this.tug.claims.at(-1)!;
-    this.notes[player].setText(`${word.toUpperCase()}  +${score}${isAnagram(word) ? '  Double points!' : ''}`);
+    this.notes[player].setText(`${written(word).toUpperCase()}  +${score}${isAnagram(word) ? `  ${T.double}` : ''}`);
     this.paint();
   }
 
@@ -229,7 +229,7 @@ export class TugScene extends BaseScene {
     [0, 1].forEach((p) => {
       this.totals[p].setText(`${this.tug.totals[p]}`);
       this.badges[p].fill(((p ? -1 : 1) * this.tug.lead) / ROPE);
-      this.lists[p].setText(this.tug.taken(p).reverse().slice(0, 4).map((c) => c.word.toUpperCase()).join('   '));
+      this.lists[p].setText(this.tug.taken(p).reverse().slice(0, 4).map((c) => written(c.word).toUpperCase()).join('   '));
     });
   }
 
@@ -280,7 +280,7 @@ export class TugScene extends BaseScene {
 
   private quit(): void {
     if (this.dialog) return;
-    this.choose('Leave this match?', this.playing ? 'The clock is still running.' : '', ['Keep playing', 'Leave'], (i) => { if (i === 1) this.scene.start('menu'); }, 0);
+    this.choose(T.leaveAsk, this.playing ? T.clockRuns : '', [T.keepPlaying, T.leave], (i) => { if (i === 1) this.scene.start('menu'); }, 0);
   }
 
   private finish(): void {
@@ -292,12 +292,12 @@ export class TugScene extends BaseScene {
     const won = winner === 0;
     const used = new Set(this.tug.claims.map((c) => c.word));
     const missed = shared.lex.solve(rack).find((c) => c.tier <= 4 && c.word.length > 2 && !used.has(c.word));
-    const title = winner === null ? "It's a draw!" : !this.duo && won ? 'You win!' : `${seats[winner].animal.name} wins${this.duo ? '!' : ''}`;
+    const title = winner === null ? T.draw : !this.duo && won ? T.youWin : (this.duo ? T.winsLoud : T.wins)(seats[winner].animal.name);
     const mood = (i: number) => ({ key: seats[i].animal.id, mood: winner === null ? 'calm' as const : winner === i ? 'happy' as const : 'sad' as const });
     // Best first; doubled ones are marked.
-    const lists = seats.map(({ animal }, i) => ({ head: this.duo || i ? animal.name : 'You', words: this.tug.claims.filter((c) => c.player === i).sort((a, b) => b.score - a.score).map((c) => `${c.word.toUpperCase()}\u00a0${c.score}${isAnagram(c.word) ? '\u00a0(x2)' : ''}`) }));
+    const lists = seats.map(({ animal }, i) => ({ head: this.duo || i ? animal.name : T.you, words: this.tug.claims.filter((c) => c.player === i).sort((a, b) => b.score - a.score).map((c) => `${written(c.word).toUpperCase()}\u00a0${c.score}${isAnagram(c.word) ? '\u00a0(x2)' : ''}`) }));
     duckMusic(1100); play(won || this.duo ? 'win' : 'lose');
-    this.time.delayedCall(this.ending(), () => this.choose(title, `${totals[0]} - ${totals[1]}${missed ? `\nNobody found ${missed.word.toUpperCase()}` : ''}`, ['Rematch', 'Menu'],
+    this.time.delayedCall(this.ending(), () => this.choose(title, `${totals[0]} - ${totals[1]}${missed ? `\n${T.missed(written(missed.word))}` : ''}`, [T.rematch, T.menu],
       (i) => (i === 0 ? this.scene.restart(this.setup) : this.scene.start('menu')), undefined,
       { card: { tone: winner === null ? 'draw' : won || this.duo ? 'win' : 'lose', left: mood(0), right: mood(1) }, lists }));
   }
@@ -336,7 +336,7 @@ export class TugScene extends BaseScene {
   private stand(t: Toon, pose: 'idle' | 'cheer' | 'dizzy' | 'hit'): void { t.look('front'); t.act(pose); }
   /** Whoever falls in throws up drops, then floats at `rest` with ripples going out round them, all within the pit. */
   private splash(t: Toon, rest: number): void {
-    const p = LENS.at(t.x, 0, GROUND), q = LENS.at(rest, 0, GROUND), [fill, light, dark] = PITS[this.setup.biome.id].colours;
+    const p = LENS.at(t.x, 0, GROUND), q = LENS.at(rest, 0, GROUND), [fill, light, dark] = PITS[this.setup.biome.id];
     play('clash');
     this.add.ellipse(q.x, q.y + 1, 128, 24, dark, 0.55).setDepth(42);
     // The pit is narrower to whichever side they float on.

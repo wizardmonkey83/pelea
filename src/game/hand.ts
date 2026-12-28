@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { LETTER_VALUES } from '../core/words.ts';
 import { C, label } from './theme.ts';
 import type { BaseScene } from './base-scene.ts';
 import type { HandAction } from './player-input.ts';
 import { play } from './sfx.ts';
+import { shared } from './state.ts';
 
 const STEP = 96;
 
@@ -40,7 +40,7 @@ export class Hand {
     this.marker = scene.add.image(0, rackY, 'toy-marker').setScale(SCALE);
     [...rack].forEach((c, i) => {
       const img = scene.add.image(0, 0, 'toy-card').setScale(SCALE);
-      const box = scene.add.container(x + (i - 3.5) * this.step, rackY, [img, label(scene, 0, -8 * size, c.toUpperCase(), 52 * size, C.ink), label(scene, 27 * size, 24 * size, `${LETTER_VALUES[c]}`, 20 * size, 0x9c4a1c)]);
+      const box = scene.add.container(x + (i - 3.5) * this.step, rackY, [img, label(scene, 0, -8 * size, c.toUpperCase(), 52 * size, C.ink), label(scene, 27 * size, 24 * size, `${shared.lex.values[c]}`, 20 * size, 0x9c4a1c)]);
       img.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.cursor = this.order.indexOf(i); this.pick(i); });
       this.cards.push({ box, img });
       this.root.add(box);
@@ -64,7 +64,9 @@ export class Hand {
   }
   pickAtCursor(): void { this.pick(this.order[this.cursor]); }
   type(letter: string): void {
-    const i = this.order.find((k) => this.rack[k] === letter && !this.picked.includes(k));
+    const free = (c: string) => this.order.find((k) => this.rack[k] === c && !this.picked.includes(k));
+    // Not every keyboard has an Ñ.
+    const i = free(letter) ?? (letter === 'n' ? free('ñ') : undefined);
     if (i !== undefined) this.pick(i);
   }
   move(step: number): void { if (!this.enabled) return; this.cursor = (this.cursor + step + 8) % 8; play('tick'); this.paint(); }
@@ -115,7 +117,7 @@ export class Hand {
       const k = this.picked[i];
       img.setTexture(k === undefined ? 'toy-slot' : 'toy-card');
       letter.setText(k === undefined ? '' : this.rack[k].toUpperCase());
-      value.setText(k === undefined ? '' : `${LETTER_VALUES[this.rack[k]]}`);
+      value.setText(k === undefined ? '' : `${shared.lex.values[this.rack[k]]}`);
     });
   }
 }

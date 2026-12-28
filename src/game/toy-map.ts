@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { MAP_H, MAP_W, drawOrder, type Biome, type Terrain } from '../core/map.ts';
 import type { BattleResult } from '../core/conquest.ts';
-import type { Duel } from './battle-scene.ts';
 import { play } from './sfx.ts';
+import { recap, type Duel } from './recap.ts';
+import { T } from './text.ts';
 import { Ticker } from './ticker.ts';
 import type { Action } from './base-scene.ts';
 import { ConquestScene, type Plan } from './conquest-scene.ts';
@@ -189,7 +190,7 @@ export class ToyConquestScene extends ConquestScene {
   preload(): void { loadMatch(this, this.setup, 'conquest'); }
   protected override drawMap(): void {
     this.map = new ToyMap(this, this.terrain, this.setup.biome);
-    this.owners = []; this.skip = null; this.ticker = null; this.anagrams = []; this.marching = this.marched = null;
+    this.owners = []; this.skip = null; this.ticker = null; this.marching = this.marched = null;
     const zone = this.add.zone(0, 0, W, H).setOrigin(0);
     this.listen(zone);
     // Coming off the land, or out of the window, matters as much as reaching a new patch.
@@ -236,7 +237,7 @@ export class ToyConquestScene extends ConquestScene {
     // A video only knows its size once it has begun.
     const fit = () => film.setDisplaySize(W, H);
     film.on('created', fit).on('playing', fit); film.play();
-    const name = label(this, W / 2, 190, biome.name, 120, C.gold).setStroke('#5a2418', 20), line = label(this, W / 2, 290, this.duo ? this.setup.seats.map((s) => s.animal.name).join(' against ') : `You against ${this.seats.filter((s) => s.human === null).map((s) => s.animal.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}`, 46, C.cream).setStroke('#5a2418', 12);
+    const name = label(this, W / 2, 190, T.biomes[biome.id].name, 120, C.gold).setStroke('#5a2418', 20), line = label(this, W / 2, 290, T.against((this.duo ? this.setup.seats : this.seats.filter((s) => s.human === null)).map((s) => s.animal.name), !this.duo), 46, C.cream).setStroke('#5a2418', 12);
     const title = this.add.container(0, 0, [name, line]).setDepth(303).setAlpha(0);
     const timers: Phaser.Time.TimerEvent[] = [], at = (ms: number, does: () => void) => timers.push(this.time.delayedCall(ms, does));
     // Patches wake from left to right, each squad landing on its own.
@@ -288,18 +289,18 @@ export class ToyConquestScene extends ConquestScene {
   private marched: { from: number; to: number } | null = null;
   protected override showMove(): void {
     this.moveBox?.destroy();
-    const m = this.moving!, { patches } = this.setup.biome, y = H - 122, toRight = this.map.side(m.from, m.to, 'x') > 0;
+    const m = this.moving!, y = H - 122, toRight = this.map.side(m.from, m.to, 'x') > 0;
     const count = (id: number) => this.g.patches[id].squad.length + (id === m.to ? m.count : -m.count);
     const [left, right] = toRight ? [m.from, m.to] : [m.to, m.from];
     const end = (id: number, dir: 1 | -1) => [
       button(this, W / 2 + dir * 560, y, 96, dir < 0 ? '‹' : '›', () => this.adjustMove(dir < 0 ? 'left' : 'right'), { h: 104, size: 64 }),
-      label(this, W / 2 + dir * 375, y - 42, patches[id].name, 28, id === m.to ? C.gold : C.cream), label(this, W / 2 + dir * 375, y + 22, `${count(id)}`, 72, id === m.to ? C.gold : C.cream),
+      label(this, W / 2 + dir * 375, y - 42, this.patchName(id), 28, id === m.to ? C.gold : C.cream), label(this, W / 2 + dir * 375, y + 22, `${count(id)}`, 72, id === m.to ? C.gold : C.cream),
     ];
     this.moveBox = this.add.container(0, 0, [
       this.add.zone(W / 2, H / 2, W, H).setInteractive(),
       panel(this, W / 2, y, 1310, 200), ...end(left, -1), ...end(right, 1),
-      label(this, W / 2, y - 52, m.count ? 'Both patches rest until next turn' : 'Left and right send animals across', 24, C.mist),
-      button(this, W / 2 - 112, y + 26, 200, 'Move', () => this.adjustMove('ok')), button(this, W / 2 + 112, y + 26, 200, 'Cancel', () => this.adjustMove('back'), { face: FACE.off }),
+      label(this, W / 2, y - 52, m.count ? T.bothRest : T.sendAcross, 24, C.mist),
+      button(this, W / 2 - 112, y + 26, 200, T.move, () => this.adjustMove('ok')), button(this, W / 2 + 112, y + 26, 200, T.cancel, () => this.adjustMove('back'), { face: FACE.off }),
     ]).setDepth(400);
     this.refresh();
   }
@@ -315,40 +316,33 @@ export class ToyConquestScene extends ConquestScene {
   }
 
   private tell(text: string): void { this.news = text; this.hint.setText(text); }
-  protected override startTurn(): void { this.news = ''; this.marching = null; super.startTurn(); if (!this.mine) this.tell(`${this.turnSeat.animal.name} is thinking...`); }
+  protected override startTurn(): void { this.news = ''; this.marching = null; super.startTurn(); if (!this.mine) this.tell(T.thinking(this.turnSeat.animal.name)); }
   protected override showPlan(d: Plan, then: () => void): void {
-    const { patches } = this.setup.biome, who = this.turnSeat.animal.name, n = this.g.patches[d.from].squad.length;
+    const who = this.turnSeat.animal.name, n = this.g.patches[d.from].squad.length;
     // First the squad that is acting, then where it is going.
-    this.cursor = this.selected = d.from; this.news = `${who}'s squad of ${n} in ${patches[d.from].name} is on the move`; this.refresh();
+    this.cursor = this.selected = d.from; this.news = T.squadMoves(who, n, this.patchName(d.from)); this.refresh();
     this.time.delayedCall(1300, () => {
       this.cursor = d.to;
       if (d.type === 'move') this.marching = d;
-      const { owner, squad } = this.g.patches[d.to], whose = this.seats[owner].human !== null ? 'your' : `${this.animal(owner).name}'s`;
-      this.news = d.type === 'move' ? `${who} moves ${d.count} from ${patches[d.from].name} to ${patches[d.to].name}` : `${who} attacks ${whose} ${squad.length} in ${patches[d.to].name}!`;
+      const { owner, squad } = this.g.patches[d.to], whose = this.seats[owner].human !== null ? null : this.animal(owner).name;
+      this.news = d.type === 'move' ? T.moves(who, d.count, this.patchName(d.from), this.patchName(d.to)) : T.attacks(who, whose, squad.length, this.patchName(d.to));
       this.refresh();
       this.time.delayedCall(1700, () => { this.marching = null; then(); });
     });
   }
   protected override afterBattle(r: BattleResult, duel?: Duel): void {
-    if (this.turnSeat.human === null) this.news = r.winner === 'attacker' ? `${this.turnSeat.animal.name} took ${this.setup.biome.patches[this.cursor].name}` : `${this.setup.biome.patches[this.cursor].name} held on`;
+    if (this.turnSeat.human === null) this.news = r.winner === 'attacker' ? T.took(this.turnSeat.animal.name, this.patchName(this.cursor)) : T.held(this.patchName(this.cursor));
     super.afterBattle(r);
-    if (duel) { this.anagrams = [...duel.racks]; this.explain(); }
+    const items = duel ? recap(duel, shared.lex, shared.defs) : [];
+    if (items.length) { this.ticker?.stop(); this.ticker = new Ticker(this, items, this.over ? 1050 : 210); }
   }
-  /** After a duel or a free word, the word that used every letter drifts along the bottom: the most familiar with a known meaning, if there are several. Two players' letters hold a word each, shown one after the other. */
-  private anagrams: string[] = [];
-  private explain(): void {
-    const rack = this.anagrams.shift();
-    if (!rack) return;
-    const meaning = (word: string) => shared.defs?.meaning(word) ?? '';
-    const full = shared.lex.solve(rack).filter((c) => c.word.length === rack.length).sort((a, b) => Number(!meaning(a.word)) - Number(!meaning(b.word)) || a.tier - b.tier)[0];
-    if (full) { this.ticker?.stop(); this.ticker = new Ticker(this, full.word, full.score, meaning(full.word), this.over ? 1050 : 210); }
-  }
+  /** After a duel or a free word, what was played and what it means drifts along the bottom. */
   private ticker: Ticker | null = null;
   protected override describe(): string {
     if (this.moving) return '';
     if (!this.mine && this.news) return this.news;
     const id = this.mine ? this.focus ?? this.selected : this.selected !== null ? this.cursor : null;
-    return id === null ? '' : this.setup.biome.patches[id].name;
+    return id === null ? '' : this.patchName(id);
   }
 
   /** The map settles as soon as there is nothing left to choose. */
@@ -384,7 +378,7 @@ export class ToyConquestScene extends ConquestScene {
     });
     this.map.tick(delta);
     this.ticker?.tick(delta);
-    if (this.ticker?.done) { this.ticker = null; this.explain(); }
+    if (this.ticker?.done) this.ticker = null;
     // The line along the bottom makes way for the move panel, and the patch names for the line.
     this.ticker?.setVisible(!this.moving);
     this.hint.setY(this.ticker ? 946 : 1036);

@@ -9,12 +9,14 @@ import {
 import type { Terrain } from '../core/map.ts';
 import { shuffle } from '../core/rng.ts';
 import { BaseScene, type Action } from './base-scene.ts';
-import type { BattleData, Duel } from './battle-scene.ts';
+import type { BattleData } from './battle-scene.ts';
 import { pads, seats as padSeats } from './controllers.ts';
 import { duckMusic, playMusic } from './music.ts';
 import { play } from './sfx.ts';
 import type { ForageData } from './forage-scene.ts';
-import { isDuo, keyOf, shared, terrainOf, type MatchSetup, type Seat } from './state.ts';
+import type { Duel } from './recap.ts';
+import { isDuo, keyOf, shared, terrainOf, written, type MatchSetup, type Seat } from './state.ts';
+import { T } from './text.ts';
 import { C, H, W, hex, label, spot, panel, title } from './theme.ts';
 
 /** Foraging lasts a while longer than the fight itself, so there is time to find a good word. */
@@ -103,6 +105,7 @@ export abstract class ConquestScene extends BaseScene {
   protected get me(): number { return this.seats.findIndex((s) => s.human === 0); }
   protected get turnSeat(): Seat { return this.seats[this.g.turn]; }
   protected animal(owner: number): Animal { return this.seats[owner].animal; }
+  protected patchName(id: number): string { return T.patches[this.setup.biome.id][id]; }
   protected get mine(): boolean { return !this.busy && this.turnSeat.human !== null && this.g.winner === null; }
   protected reach(): number[] {
     return this.selected === null ? [] : [...targets(this.g, this.selected), ...moveTargets(this.g, this.selected)];
@@ -124,7 +127,7 @@ export abstract class ConquestScene extends BaseScene {
   }
 
   protected pauseMenu(): void {
-    this.choose('Paused', '', ['Keep playing', 'Settings', 'How to play', 'Leave match'], (i) => {
+    this.choose(T.paused, '', [T.keepPlaying, T.settings, T.help, T.leaveMatch], (i) => {
       if (i === 1 || i === 2) this.togglePanel(i === 1 ? 'settings' : 'help');
       if (i === 3) this.scene.start('menu');
     }, 0, { light: true });
@@ -184,9 +187,9 @@ export abstract class ConquestScene extends BaseScene {
     this.foraged = false;
     if (this.turnSeat.human !== null) {
       this.busy = false; this.cursor = owned(this.g, this.g.turn)[0];
-      this.toast(this.duo ? `${this.turnSeat.animal.name}'s turn` : 'Your turn'); this.refresh(); this.autoEnd();
+      this.toast(this.duo ? T.turnOf(this.turnSeat.animal.name) : T.yourTurn); this.refresh(); this.autoEnd();
     } else {
-      this.busy = true; this.toast(`${this.turnSeat.animal.name}'s turn`); this.refresh();
+      this.busy = true; this.toast(T.turnOf(this.turnSeat.animal.name)); this.refresh();
       this.time.delayedCall(this.pace.start, () => this.rivalStep());
     }
   }
@@ -198,7 +201,7 @@ export abstract class ConquestScene extends BaseScene {
     this.busy = true; this.selected = null;
     const { stampede } = endTurn(this.g);
     play('good');
-    this.toast(stampede ? `Stampede! +${stampede} bonus animals` : 'Every patch grows', 900);
+    this.toast(stampede ? T.stampede(stampede) : T.grows, 900);
     this.refresh();
     this.time.delayedCall(1300, () => this.startTurn());
   }
@@ -214,10 +217,9 @@ export abstract class ConquestScene extends BaseScene {
   protected battle(from: number, to: number): void {
     this.busy = true; this.refresh();
     if (isWalkover(this.g, to) && !canCallHelper(this.g, to)) {
-      const name = this.setup.biome.patches[to].name;
       const result = resolveBattle(this.g, from, to, NO_ANSWER, NO_ANSWER);
       play('good');
-      this.toast(`${name} falls without a fight!`, 900);
+      this.toast(T.fallsFreely(this.patchName(to)), 900);
       this.time.delayedCall(1100, () => this.afterBattle(result));
       this.refresh();
       return;
@@ -239,11 +241,11 @@ export abstract class ConquestScene extends BaseScene {
       const seat = this.seats[g.patches[p].owner];
       return answerBattle(shared.lex, rack, g.patches[p].squad.length, seat.animal, Math.random);
     });
-    const settle = (helpers: number, words?: string[]) => {
+    const settle = (helpers: number, duel?: Duel) => {
       const attacker = this.animal(g.patches[from].owner).name, defender = this.animal(g.patches[to].owner).name;
       const result = resolveBattle(g, from, to, a, d);
-      this.toast(helpers ? 'You earned a helper!' : result.winner === 'attacker' ? `${attacker} takes ${this.setup.biome.patches[to].name}` : `${defender} holds on`, 900);
-      this.afterBattle(result, words && { racks: [rack], words });
+      this.toast(helpers ? T.earnedHelper : result.winner === 'attacker' ? T.takes(attacker, this.patchName(to)) : T.holds(defender), 900);
+      this.afterBattle(result, duel);
     };
     if (this.foraged) { play('tick'); settle(0); return; }
     this.foraged = true;
@@ -251,7 +253,7 @@ export abstract class ConquestScene extends BaseScene {
     const data: ForageData = {
       rivals: [this.seats[g.patches[from].owner], this.seats[g.patches[to].owner]], rack,
       lengthMs: Math.min(FORAGE_MAX_MS, Math.max(FORAGE_MIN_MS, slowest + FORAGE_EXTRA_MS)),
-      done: (mine) => settle(forage(g, this.me, mine), [mine.word]),
+      done: (mine) => settle(forage(g, this.me, mine), { racks: [rack] }),
     };
     this.away = true;
     this.scene.launch('forage', data);
@@ -273,12 +275,12 @@ export abstract class ConquestScene extends BaseScene {
     // The winner faces whoever they beat. Out early, the player sees who is still standing.
     const happy = winner ?? this.g.turn, other = won ? this.seats.findIndex((_, i) => i !== happy) : happy;
     const hero = (i: number) => ({ key: this.animal(i).id, mood: i === happy ? 'happy' as const : 'sad' as const });
-    const { words, bestWord } = this.g.players[this.me], many = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`, rounds = many(this.g.round, 'round');
+    const { words, bestWord } = this.g.players[this.me], rounds = T.rounds(this.g.round), map = T.biomes[biome.id].the;
     const [left, right] = duo ? [0, 1].map((h) => this.seats.findIndex((s) => s.human === h)) : [this.me, other];
-    const tally = (i: number) => `${this.animal(i).name}: ${many(this.g.players[i].words, 'word')}${this.g.players[i].bestWord ? `, best ${this.g.players[i].bestWord.toUpperCase()}` : ''}`;
-    this.choose(won && !duo ? `${biome.name} is yours!` : winner === null ? 'You are out of animals!' : `${this.animal(winner).name} rules ${biome.name}`,
-      duo ? `Won in ${rounds}\n${tally(left)}\n${tally(right)}` : `${rounds}  -  ${many(words, 'word')}${bestWord ? `  -  best: ${bestWord.toUpperCase()}` : ''}`,
-      ['Play again', 'Menu'], (i) => (i === 0 ? this.scene.restart(this.setup) : this.scene.start('menu')), undefined,
+    const tally = (i: number) => T.tally(this.animal(i).name, T.words(this.g.players[i].words), written(this.g.players[i].bestWord));
+    this.choose(won && !duo ? T.yours(map) : winner === null ? T.out : T.rules(this.animal(winner).name, map),
+      duo ? `${T.wonIn(rounds)}\n${tally(left)}\n${tally(right)}` : `${rounds}  -  ${T.words(words)}${bestWord ? `  -  ${T.best(written(bestWord))}` : ''}`,
+      [T.again, T.menu], (i) => (i === 0 ? this.scene.restart(this.setup) : this.scene.start('menu')), undefined,
       { card: { tone: won || duo ? 'win' : 'lose', left: hero(left), right: hero(right) } });
   }
 
@@ -293,7 +295,7 @@ export abstract class ConquestScene extends BaseScene {
     this.hud.removeAll(true);
     this.badges();
     const bonus = stampedeAnimals(this.g);
-    const round = [label(this, W / 2, 48, `Round ${this.g.round}`, 40, C.gold), label(this, W / 2, 96, bonus ? `Stampede +${bonus}` : this.setup.biome.name, 28, bonus ? C.red : C.cream)];
+    const round = [label(this, W / 2, 48, T.round(this.g.round), 40, C.gold), label(this, W / 2, 96, bonus ? T.stampedeShort(bonus) : T.biomes[this.setup.biome.id].name, 28, bonus ? C.red : C.cream)];
     round.forEach((t) => t.setStroke(hex(C.ink), 10));
     this.hud.add([panel(this, W / 2, 72, 330, 124), ...round]);
   }
@@ -302,8 +304,8 @@ export abstract class ConquestScene extends BaseScene {
     const n = this.seats.length, at = n === 2 ? [110, W - 110] : n === 3 ? [110, 290, W - 110] : [110, 290, W - 290, W - 110];
     this.seats.forEach(({ animal, human }, i) => {
       const { berries, helpers } = this.g.players[i], count = owned(this.g, i).length, x = at[i];
-      const patches = `${count} patch${count === 1 ? '' : 'es'}`;
-      const { root } = badge(this, x, 76, animal, human !== null && !this.duo ? 'You' : animal.name, { note: this.duo ? `Player ${human! + 1}: ${patches}` : patches, active: this.g.turn === i, flip: x > W / 2, share: berries / BASKET_SIZE });
+      const patches = T.patchCount(count);
+      const { root } = badge(this, x, 76, animal, human !== null && !this.duo ? T.you : animal.name, { note: this.duo ? `${T.player(human! + 1)}: ${patches}` : patches, active: this.g.turn === i, flip: x > W / 2, share: berries / BASKET_SIZE });
       root.add(this.add.image(-46, -44, 'toy-berry').setScale(0.425));
       if (helpers) root.add([this.add.circle(46, 42, 21, C.gold).setStrokeStyle(4, C.ink), label(this, 46, 41, `+${helpers}`, 24, C.ink)]);
       this.hud.add(root.setAlpha(count ? 1 : 0.4));

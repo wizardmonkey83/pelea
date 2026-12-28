@@ -5,6 +5,7 @@ import { pads, seats } from './controllers.ts';
 import { prompt } from './hints.ts';
 import { holdMusic } from './music.ts';
 import { play } from './sfx.ts';
+import { T } from './text.ts';
 import { C, H, W, button, drawn, label, panel, place, title } from './theme.ts';
 
 /** Ignore the keyboard briefly, so someone still typing cannot dismiss this by accident. */
@@ -35,13 +36,13 @@ export class PauseScene extends BaseScene {
     this.add.zone(W / 2, H / 2, W, H).setInteractive();
     place(this, W / 2, H / 2, drawn(this, 'ui-night', W, H, (c) => { const g = c.createRadialGradient(W / 2, H * 0.45, 80, W / 2, H / 2, W * 0.62); g.addColorStop(0, '#34437f'); g.addColorStop(1, '#10152f'); c.fillStyle = g; c.fillRect(0, 0, W, H); }));
     panel(this, W / 2, H / 2 + 30, 1120, 760);
-    this.title = title(this, W / 2, 290, 'Paused', 84);
+    this.title = title(this, W / 2, 290, T.paused, 84);
     this.body = label(this, W / 2, 440, '', 38).setLineSpacing(8);
     this.count = label(this, W / 2, 620, '', 150, C.gold);
     this.prompt = this.add.container(0, 0, [
-      prompt(this, W / 2, 640, 'A', 'Carry on with a controller', 34, true),
-      prompt(this, W / 2, 730, 'Enter', 'Carry on with the keyboard', 34, false),
-      button(this, W / 2, 850, 340, 'Use keyboard', () => this.useKeyboard()),
+      prompt(this, W / 2, 640, 'A', T.carryPad, 34, true),
+      prompt(this, W / 2, 730, 'Enter', T.carryKeys, 34, false),
+      button(this, W / 2, 850, 340, T.useKeys, () => this.useKeyboard()),
     ]);
     play('bad');
     this.onLost(this.d.lost);
@@ -57,8 +58,8 @@ export class PauseScene extends BaseScene {
   private paint(): void {
     const [player] = this.queue, waiting = player !== undefined;
     this.prompt.setVisible(waiting); this.count.setVisible(!waiting);
-    this.title.setText(waiting ? 'Paused' : 'Get ready');
-    this.body.setText(!waiting ? '' : `${this.d.duo ? `Player ${player + 1}'s` : 'Your'} controller disconnected.\nReconnect it, then press A${this.d.duo ? ` on player ${player + 1}'s controller` : ''}.`);
+    this.title.setText(waiting ? T.paused : T.getReady);
+    this.body.setText(!waiting ? '' : T.lostPad(this.d.duo ? player + 1 : null));
     if (!waiting) this.left = COUNTDOWN_MS;
   }
   private seated(): void { this.queue.shift(); play('good'); this.paint(); }

@@ -1,5 +1,4 @@
 import { shuffle, type Rng } from './rng.ts';
-import { scoreWord } from './words.ts';
 
 export const MAX_SQUAD = 8;
 export const BASKET_SIZE = 60;
@@ -10,7 +9,7 @@ export const lateStart = (playerCount: number): number => [0, 0, 4, 1, 0.3][play
 
 /** A squad is a list of animals, each stored as the player it was born to; recruits keep their old look. */
 export interface Patch { owner: number; squad: number[]; tired: boolean }
-export interface Player { berries: number; helpers: number; words: number; bestWord: string }
+export interface Player { berries: number; helpers: number; words: number; bestWord: string; bestScore: number }
 export interface Stampede { patch: number; wins: number }
 export interface Conquest {
   patches: Patch[]; neighbours: number[][]; players: Player[];
@@ -42,7 +41,7 @@ export function newConquest(neighbours: number[][], playerCount: number, rng: Rn
   }
   return {
     patches, neighbours, turn: 0, round: 1, stampede: null, winner: null,
-    players: Array.from({ length: playerCount }, () => ({ berries: 0, helpers: 0, words: 0, bestWord: '' })),
+    players: Array.from({ length: playerCount }, () => ({ berries: 0, helpers: 0, words: 0, bestWord: '', bestScore: 0 })),
   };
 }
 
@@ -94,7 +93,7 @@ function reward(player: Player, answer: Answer, extra: number): number {
   let earned = 0;
   if (answer.score > 0) {
     player.words++;
-    if (answer.score > scoreWord(player.bestWord)) player.bestWord = answer.word;
+    if (answer.score > player.bestScore) { player.bestWord = answer.word; player.bestScore = answer.score; }
   }
   player.berries += answer.score + extra;
   while (player.berries >= BASKET_SIZE) { player.berries -= BASKET_SIZE; earned++; }
