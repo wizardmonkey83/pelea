@@ -1,22 +1,21 @@
-import type { Animal, Skill } from './animals.ts';
+import type { Animal } from './animals.ts';
 import { MAX_SQUAD, NO_ANSWER, moveTargets, owned, targets, type Answer, type Conquest } from './conquest.ts';
 import type { Rng } from './rng.ts';
 import { RACK_SIZE, type Candidate, type Lexicon } from './words.ts';
 
-const noticeChance = (animal: Animal, skill: Skill, length: number): number =>
-  Math.min(0.95, skill.notice * animal.wit * skill.falloff ** (length - 4));
+const noticeChance = ({ notice, falloff }: Animal, length: number): number => Math.min(0.95, notice * falloff ** (length - 4));
 
 /** Runs down the best words it knows and plays the first one it happens to notice. */
-export function chooseWord<T extends Candidate>(known: T[], animal: Animal, skill: Skill, rng: Rng): T | null {
-  const usable = known.filter((c) => c.tier <= skill.maxTier);
-  return usable.find((c) => rng() < noticeChance(animal, skill, c.word.length)) ?? usable.at(-1) ?? null;
+export function chooseWord<T extends Candidate>(known: T[], animal: Animal, rng: Rng): T | null {
+  const usable = known.filter((c) => c.tier <= animal.maxTier);
+  return usable.find((c) => rng() < noticeChance(animal, c.word.length)) ?? usable.at(-1) ?? null;
 }
 
-export function answerBattle(lex: Lexicon, rack: string, squad: number, animal: Animal, skill: Skill, rng: Rng): Answer {
+export function answerBattle(lex: Lexicon, rack: string, squad: number, animal: Animal, rng: Rng): Answer {
   if (squad < 2) return NO_ANSWER;
-  const choice = chooseWord(lex.solve(rack, squad), animal, skill, rng);
+  const choice = chooseWord(lex.solve(rack, squad), animal, rng);
   if (!choice) return NO_ANSWER;
-  const timeMs = skill.thinkMs * animal.pace * (0.6 + rng() * 0.8) * (0.55 + choice.word.length * 0.09);
+  const timeMs = animal.thinkMs * (0.6 + rng() * 0.8) * (0.55 + choice.word.length * 0.09);
   return { word: choice.word, score: choice.score, timeMs, solvedAll: choice.word.length === RACK_SIZE };
 }
 

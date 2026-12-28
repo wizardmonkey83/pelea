@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { answerBattle, decide } from '../src/core/ai.ts';
-import { ANIMALS, SKILLS } from '../src/core/animals.ts';
+import { ANIMALS } from '../src/core/animals.ts';
 import {
   BASKET_SIZE, NO_ANSWER, attackerWins, callHelper, canCallHelper, endTurn, forage, lateStart, moveSquad, moveTargets, newConquest,
   resolveBattle, targets, type Answer, type Conquest,
 } from '../src/core/conquest.ts';
-import { BIOMES, MAP_W, SAVANNA, buildTerrain } from '../src/core/map.ts';
+import { BIOMES, MAP_H, MAP_W, SAVANNA, buildTerrain, drawOrder } from '../src/core/map.ts';
 import { makeRng } from '../src/core/rng.ts';
 import { ROPE, TUG_MS, TUG_RACK_MS, Tug, tugScore } from '../src/core/tug.ts';
 import { Lexicon, canSpell, scoreWord, sharedLetters } from '../src/core/words.ts';
@@ -154,6 +154,16 @@ describe('conquest', () => {
 });
 
 describe('ai', () => {
+  it('gets better and faster with every step up in IQ', () => {
+    const racks = Array.from({ length: 400 }, (_, i) => lex.dealRack(makeRng(i + 1))), rng = makeRng(9);
+    const results = ANIMALS.map((a) => { const all = racks.map((r) => answerBattle(lex, r, 6, a, rng)); return { score: all.reduce((n, x) => n + x.score, 0), time: a.thinkMs }; });
+    ANIMALS.slice(1).forEach((a, i) => {
+      expect(a.iq).toBeGreaterThan(ANIMALS[i].iq);
+      expect(results[i + 1].score).toBeGreaterThan(results[i].score);
+      expect(results[i + 1].time).toBeLessThan(results[i].time);
+    });
+  });
+
   it.each([2, 3, 4])('only plays legal words and moves in whole %i-player matches', (players) => {
     const { neighbours } = buildTerrain(SAVANNA);
     for (let seed = 0; seed < 5; seed++) {
@@ -166,7 +176,7 @@ describe('ai', () => {
         const rack = lex.dealRack(rng);
         const both = [d.from, d.to].map((p) => {
           const n = g.patches[p].squad.length;
-          const a = answerBattle(lex, rack, n, ANIMALS[g.patches[p].owner], SKILLS[1], rng);
+          const a = answerBattle(lex, rack, n, ANIMALS[g.patches[p].owner], rng);
           if (a.word) expect(lex.has(a.word) && canSpell(a.word, rack) && a.word.length <= n && a.score === scoreWord(a.word)).toBe(true);
           return a;
         });
@@ -238,6 +248,28 @@ describe('tug-of-war', () => {
   });
   it('the ai only offers words it could claim', () => {
     const t = new Tug(lex, makeRng(7));
-    for (let i = 0; i < 15; i++) expect(t.submit(1, t.aiWord(ANIMALS[0], SKILLS[2])!)).toBe('claimed');
+    for (let i = 0; i < 15; i++) expect(t.submit(1, t.aiWord(ANIMALS[5])!)).toBe('claimed');
+  });
+});
+
+describe('drawing order', () => {
+  // Follows lines of sight across the map: nearer patches must always be drawn later, or raised ones would show through each other.
+  it.each(BIOMES)('never puts a patch of $id over one in front of it', (biome) => {
+    const { cells } = buildTerrain(biome), order = drawOrder(biome), eye = { x: MAP_W / 2, y: MAP_H / 2 + 295 };
+    const at = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? -1 : cells[y * MAP_W + x]);
+    // The art leaves two clear cells on each side of a border.
+    const solid = (x: number, y: number) => { const id = at(x, y); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 5) { const o = at(x + dx, y + dy); if (o >= 0 && o !== id) return -1; } return id; };
+    let wrong = 0;
+    for (let x = -120; x < MAP_W + 120; x++) {
+      let near = -1;
+      for (let s = 0.5; s < 1.05; s += 0.002) {
+        const id = solid(Math.round(eye.x + (x - eye.x) * s), Math.round(eye.y * (1 - s)));
+        if (id < 0) continue;
+        if (near >= 0 && id !== near && order[id] > order[near]) wrong++;
+        near = id;
+      }
+    }
+    // A stray cell where three patches meet is rounded away in the art.
+    expect(wrong).toBeLessThan(4);
   });
 });

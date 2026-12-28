@@ -10,8 +10,9 @@ import { duckMusic, playMusic } from './music.ts';
 import { keyMove, padMove, type Move } from './player-input.ts';
 import { play } from './sfx.ts';
 import { isDuo, keyOf, shared, type MatchSetup } from './state.ts';
-import { C, H, W, hex, label, panel } from './theme.ts';
-import { Toon, loadMatch } from './toy.ts';
+import { C, Gauge, H, W, hex, label, panel, plate, title } from './theme.ts';
+import { World, lob } from './physics.ts';
+import { SOIL, Toon, dust, floor, loadMatch } from './toy.ts';
 
 const LOCK_MS = 900;
 // Mirrors TUG_CAM in art/toy.py.
@@ -32,6 +33,11 @@ const PITS: Record<Biome['id'], { name: string; colours: [number, number, number
   savanna: { name: 'mud', colours: [0x6b3f22, 0x8a5632, 0x4f2d18] }, tundra: { name: 'icy water', colours: [0x2f77a6, 0xdff3fc, 0x7fc4e6] },
   jungle: { name: 'swamp', colours: [0x4a5a2c, 0x7fb04a, 0x33401f] }, desert: { name: 'quicksand', colours: [0xd0995a, 0xefc68a, 0xa96f38] },
 };
+
+/** Half the width of the pit on screen, with its rim. */
+const PIT_W = 172, PIT = PIT_W / LENS.at(0, 0, GROUND).k;
+/** How deep whoever falls in floats. */
+const AFLOAT = -0.78;
 
 /** Tug-of-war, for one or two players: every word is a heave on the rope, and the losers end up in the pit. */
 export class TugScene extends BaseScene {
@@ -56,14 +62,19 @@ export class TugScene extends BaseScene {
   private shiver = 0;
   private swing = 0;
   private lag = 0;
-  private rackBar!: Phaser.GameObjects.Rectangle;
+  private rackBar!: Gauge;
   /** How far the rope has moved, to the right if positive. */
   private pull = 0;
-  /** 1 while the rope is held, falling to 0 as it is dropped, and how high it is at each puller. */
-  private grip = 1;
+  /** For each side, 1 while the rope is held, falling to 0 as it is dropped, and how high it is at each puller. */
+  private grip = { left: 1, right: 1 };
   private heights: number[] = [];
   /** Set once someone is on their way into the pit. */
   private falling = false;
+  /** Moves whoever has left the ground. */
+  private world = new World(() => true);
+  /** Those who are in the pit, or on their way there, and how far the rest have been dragged since they last kicked up dust. */
+  private sunk = new Set<Toon>();
+  private skid = 0;
 
   constructor() { super('tug'); }
   init(data: MatchSetup): void { this.setup = data; }
@@ -78,10 +89,10 @@ export class TugScene extends BaseScene {
     this.tug = new Tug(shared.lex, Math.random);
     playMusic('battle', keyOf(biome));
     this.stage();
-    const text = label(this, W / 2, H / 2 + 75, '3', 120, C.gold);
+    const text = title(this, W / 2, H / 2 + 105, '3', 130);
     const intro = this.add.container(0, 0, [
-      panel(this, W / 2, H / 2 + 20, 1240, 380, C.panel, C.gold), label(this, W / 2, H / 2 - 110, 'Tug-of-war', 60, C.gold),
-      label(this, W / 2, H / 2 - 34, `Every word is a pull. Get ${ROPE} points ahead to drag them into the ${PITS[biome.id].name}`, 32), text,
+      panel(this, W / 2, H / 2 + 20, 1280, 420), title(this, W / 2, H / 2 - 112, 'Tug-of-war', 76),
+      label(this, W / 2, H / 2 - 30, `Every word is a pull. Get ${ROPE} points ahead to drag them into the ${PITS[biome.id].name}`, 32), text,
     ]).setDepth(200);
     let n = 3;
     this.time.addEvent({ delay: 800, repeat: 2, callback: () => {
@@ -94,7 +105,7 @@ export class TugScene extends BaseScene {
   /** Draws everything that stands still. */
   private stage(): void {
     const { seats, biome } = this.setup;
-    this.pull = this.shiver = this.swing = this.lag = 0; this.grip = 1; this.heights = []; this.falling = false;
+    this.pull = this.shiver = this.swing = this.lag = this.skid = 0; this.grip = { left: 1, right: 1 }; this.world.clear(); this.sunk.clear(); this.heights = []; this.falling = false;
     this.add.zone(W / 2, H / 2, W, H).setInteractive();
     this.add.image(0, 0, `toy-${biome.id}-tug`).setOrigin(0).setDisplaySize(W, H);
     this.teams = seats.map(({ animal }, i) => Array.from({ length: TEAM }, (_, k) => {
@@ -114,17 +125,17 @@ export class TugScene extends BaseScene {
       this.lists.push(label(this, x - out * 84, 124, '', 26, C.cream, i).setStroke(hex(C.ink), 9).setDepth(100));
       this.notes.push((this.duo || !i ? label(this, this.duo ? X[i] : W / 2, 708, '', 36, C.gold) : label(this, 1420, 262, '', 36, C.gold)).setStroke(hex(C.ink), 10).setDepth(100));
     });
-    this.add.graphics().fillStyle(C.ink, 0.35).fillCircle(W / 2, 82, 62).fillStyle(0xfff6e0).fillCircle(W / 2, 76, 60).fillStyle(C.panel).fillCircle(W / 2, 76, 51).setDepth(100);
+    plate(this, W / 2, 76, 124, 124, { top: 0x3a4a8a, bottom: 0x1b2450, edge: 0xfff6e0, line: 8, r: 62 }).setDepth(100);
     this.clock = label(this, W / 2, 75, '', 58).setDepth(101);
     if (this.duo) this.add.rectangle(W / 2, 876, 6, 360, C.cream, 0.5);
-    this.rackBar = this.add.rectangle(W / 2, 1052, 420, 14, C.gold).setDepth(100).setVisible(false);
+    this.rackBar = new Gauge(this, W / 2, 1052, 420, 14); this.rackBar.root.setDepth(100).setVisible(false);
     this.drawPull();
   }
 
   private begin(): void {
     this.playing = true;
     this.tug.start(this.now);
-    this.rackBar.setVisible(true);
+    this.rackBar.root.setVisible(true);
     this.dealHands();
     this.planAi();
   }
@@ -138,12 +149,12 @@ export class TugScene extends BaseScene {
   }
 
   private planAi(): void {
-    const { animal, skill } = this.setup.seats[1];
-    this.aiAt = this.now + this.tug.aiPause(animal, skill);
+    const { animal } = this.setup.seats[1];
+    this.aiAt = this.now + this.tug.aiPause(animal);
   }
   private aiMove(): void {
-    const { animal, skill } = this.setup.seats[1];
-    const word = this.tug.aiWord(animal, skill);
+    const { animal } = this.setup.seats[1];
+    const word = this.tug.aiWord(animal);
     if (word && this.tug.submit(1, word) === 'claimed') this.claimed(1);
     this.planAi();
   }
@@ -151,10 +162,17 @@ export class TugScene extends BaseScene {
   update(time: number, delta = 16): void {
     this.pollPads(time);
     if (this.playing) this.play();
-    const goal = this.falling ? -Math.sign(this.tug.lead) * REACH : -Math.max(-1, Math.min(1, this.tug.lead / ROPE)) * REACH * 0.92;
+    const goal = this.falling ? -Math.sign(this.tug.lead) * REACH * 1.05 : -Math.max(-1, Math.min(1, this.tug.lead / ROPE)) * REACH * 0.92;
     const step = (goal - this.pull) * Math.min(1, delta / 300);
     this.pull += step;
-    this.teams.flat().forEach((t) => { if (!this.tweens.isTweening(t)) t.x += step; t.place(LENS.at); });
+    this.teams.flat().forEach((t) => { if (!this.sunk.has(t)) t.x += step; });
+    const dragged = this.teams[step > 0 ? 0 : 1];
+    // Heels scrape up dust as they are dragged along.
+    this.skid += Math.abs(step);
+    if (this.skid > 0.22) { this.skid = 0; for (const t of dragged) if (!this.sunk.has(t)) { const p = LENS.at(t.x, -0.2, GROUND); dust(this, p.x, p.y, 2, 46, SOIL[this.setup.biome.id].dust, 45); } }
+    if (this.falling) this.teams[1 - this.tug.winner!].slice(0, 2).forEach((t, k) => { if (!this.sunk.has(t) && Math.abs(t.x) < PIT * 0.94) this.plunge(t, k); });
+    this.world.step(delta);
+    this.teams.flat().forEach((t) => t.place(LENS.at));
     this.drawPull(delta);
   }
   private play(): void {
@@ -168,17 +186,17 @@ export class TugScene extends BaseScene {
     this.clock.setText(`${secs}`).setColor(hex(secs <= 5 ? C.red : C.cream));
     if (secs <= 5 && secs !== this.lastBeep) play('hurry');
     this.lastBeep = secs;
-    this.rackBar.setScale(this.tug.rackLeft(now) / TUG_RACK_MS, 1);
+    this.rackBar.set(this.tug.rackLeft(now) / TUG_RACK_MS);
   }
 
   protected onKey(e: KeyboardEvent): boolean {
-    if (e.key === 'Escape' || (e.key === 'Backspace' && padSeats.split)) { this.quit(); return true; }
+    if (e.key === 'Escape') { if (padSeats.may(0, -1)) this.quit(); return true; }
     const move = this.playing ? keyMove(e) : null;
     if (move) this.act(move);
     return this.playing;
   }
   protected onAction(a: Action, pad: number): void {
-    if (a === 'menu') { this.quit(); return; }
+    if (a === 'menu') { if (padSeats.may(0, pad)) this.quit(); return; }
     const move = this.playing ? padMove(a, pad) : null;
     if (move) this.act(move);
   }
@@ -228,20 +246,22 @@ export class TugScene extends BaseScene {
       const a = line[k - 1], b = line[k];
       return a.z + ((b.z - a.z) * (x - a.x)) / (b.x - a.x);
     };
-    const held = this.grip, wave = Math.sin(this.time.now / 26) * this.shiver * 0.07;
+    // Slack on one side runs into the tight half of the other.
+    const hold = (x: number) => { const k = Math.min(1, Math.max(0, x / 2 + 0.5)); return this.grip.left + (this.grip.right - this.grip.left) * k; };
+    const held = hold(0), wave = Math.sin(this.time.now / 26) * this.shiver * 0.07;
     const at = (x: number) => {
       // Both ends hang down behind the last in line.
       const over = Math.max(0, Math.abs(x) - (END - TAIL + 0.1)), mid = Math.max(0, 1 - (x / FRONT) ** 2);
-      return LENS.at(x + this.pull, -0.3, Math.max(GROUND + 0.05, GROUND + 0.08 + (paw(x) - 0.08) * held - over * over * 1.4 - mid * held * 0.05 + Math.cos(x * 2.2) * wave));
+      return LENS.at(x + this.pull, -0.3, Math.max(GROUND + 0.05, GROUND + 0.08 + (paw(x) - 0.08) * hold(x) - over * over * 1.4 - mid * held * 0.05 + Math.cos(x * 2.2) * wave));
     };
     const { points } = this.rope, last = points.length - 1, s = this.rope.scaleX;
-    this.shade.clear().lineStyle(9, 0x3a1a08, 0.18).beginPath();
+    this.shade.clear().fillStyle(0x3a1a08, 0.05);
     points.forEach((q, i) => {
       const x = -END + (i * 2 * END) / last, p = at(x), g = LENS.at(x + this.pull, -0.1, GROUND);
       q.x = p.x / s; q.y = p.y / s;
-      if (i) this.shade.lineTo(g.x, g.y); else this.shade.moveTo(g.x, g.y);
+      // A soft shadow, broken by the pit.
+      if (i % 2 === 0 && Math.abs(g.x - W / 2) > PIT_W) for (const wide of [1, 0.6]) this.shade.fillEllipse(g.x, g.y, 58 * wide, 15 * wide);
     });
-    this.shade.strokePath();
     this.rope.setDirty();
     const m = at(0);
     // The cloth lags behind as the rope is dragged, and lies flat once it is dropped.
@@ -283,35 +303,53 @@ export class TugScene extends BaseScene {
   /** The winners haul the other team into the pit, or simply cheer if time ran out. Returns how long to wait before the result. */
   private ending(): number {
     const { winner, lead } = this.tug;
-    this.rackBar.setVisible(false);
+    this.rackBar.root.setVisible(false);
     this.hands.forEach((h) => h.root.setVisible(false));
     this.notes.forEach((n) => n.setText(''));
-    const drop = () => this.tweens.add({ targets: this, grip: 0, duration: 350, ease: 'Bounce.easeOut' });
+    const drop = (to: object = { left: 0, right: 0 }) => this.tweens.add({ targets: this.grip, ...to, duration: 350, ease: 'Bounce.easeOut' });
     if (winner === null) { drop(); this.teams.flat().forEach((t) => this.stand(t, 'idle')); return 900; }
-    const cheer = () => { drop(); this.teams[winner].forEach((t, k) => { this.stand(t, 'cheer'); this.tweens.add({ targets: t, hop: 0.45, duration: 200, delay: k * 70, yoyo: true, repeat: 5, ease: 'Quad.easeOut' }); }); };
+    const cheer = () => { drop(); this.teams[winner].forEach((t, k) => { this.stand(t, 'cheer'); for (let n = 0; n < 6; n++) this.time.delayedCall(k * 70 + n * 420, () => this.world.jump(t, 0.35 + Math.random() * 0.2)); }); };
     const losers = this.teams[1 - winner];
     if (Math.abs(lead) < ROPE) { cheer(); losers.forEach((t) => this.stand(t, 'dizzy')); return 1500; }
     this.falling = true; play('charge');
     this.teams[winner].forEach((t) => t.act('heave'));
-    const out = winner ? -1 : 1;
-    this.time.delayedCall(350, () => {
-      losers.slice(0, 2).forEach((t, k) => {
-        this.stand(t, 'hit'); t.depth(44 - k);
-        this.tweens.add({ targets: t, x: out * (k ? 0.65 : -0.5), duration: 420, delay: k * 160 });
-        this.tweens.add({ targets: t, hop: 1.1, duration: 210, delay: k * 160, yoyo: true, ease: 'Quad.easeOut', onComplete: () => { t.hop = -0.35; t.act('dizzy'); this.splash(t); } });
-      });
-      this.stand(losers[2], 'dizzy');
-    });
-    this.time.delayedCall(1000, cheer);
-    return 2500;
+    // They have already let go when the first of them reaches the edge.
+    this.time.delayedCall(300, () => { drop(winner ? { left: 0 } : { right: 0 }); losers.forEach((t) => this.stand(t, 'hit')); });
+    this.time.delayedCall(1150, () => { this.stand(losers[2], 'dizzy'); cheer(); });
+    return 3000;
+  }
+  /** Over the edge, into whatever is down there, and up again to float. */
+  private plunge(t: Toon, k: number): void {
+    this.sunk.add(t); this.stand(t, 'hit'); t.depth(44 - k);
+    const out = this.tug.winner ? -1 : 1, to = out * (k ? 0.72 : -0.55), seconds = 0.5;
+    this.world.push(t, { kind: 'feet', ghost: true, vx: (to - t.x) / seconds, vz: lob(0, -0.1, seconds).vz * 0.8, w: out * -30, past: { hop: 0.02, hit: () => {
+      this.world.stop(t); t.sunk = 0.05; t.act('dizzy'); this.splash(t, to);
+      this.tweens.add({ targets: t, spin: 0, duration: 400, ease: 'Sine.easeOut' });
+      this.tweens.chain({ targets: t, tweens: [
+        { hop: AFLOAT - 0.4, x: to, duration: 260, ease: 'Quad.easeOut' }, { hop: AFLOAT + 0.08, duration: 360, ease: 'Sine.easeInOut' },
+        { hop: AFLOAT - 0.06, duration: 620, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 },
+      ] });
+    } } });
   }
   private stand(t: Toon, pose: 'idle' | 'cheer' | 'dizzy' | 'hit'): void { t.look('front'); t.act(pose); }
-  private splash(t: Toon): void {
-    const p = LENS.at(t.x, 0, GROUND), [fill, light, dark] = PITS[this.setup.biome.id].colours;
+  /** Whoever falls in throws up drops, then floats at `rest` with ripples going out round them, all within the pit. */
+  private splash(t: Toon, rest: number): void {
+    const p = LENS.at(t.x, 0, GROUND), q = LENS.at(rest, 0, GROUND), [fill, light, dark] = PITS[this.setup.biome.id].colours;
     play('clash');
-    // It laps over their feet.
-    this.add.ellipse(p.x, p.y + 6, 190, 52, fill).setDepth(46);
-    this.add.ellipse(p.x - 30, p.y - 2, 70, 12, light).setDepth(46);
-    this.add.particles(p.x, p.y, 'toy-pixel', { speed: { min: 180, max: 560 }, angle: { min: 205, max: 335 }, gravityY: 1300, lifespan: 900, scale: { start: 0.9, end: 0.3 }, tint: [fill, light, dark], emitting: false }).setDepth(60).explode(26);
+    this.add.ellipse(q.x, q.y + 1, 128, 24, dark, 0.55).setDepth(42);
+    // The pit is narrower to whichever side they float on.
+    const room = Math.max(60, PIT_W * 0.78 - Math.abs(q.x - W / 2));
+    for (let i = 0; i < 2; i++) {
+      const ring = this.add.ellipse(q.x, q.y + 2, room * 2, room * 0.32).setStrokeStyle(4, light, 1).setDepth(45).setAlpha(0);
+      this.tweens.add({ targets: ring, scale: { from: 0.42, to: 1 }, alpha: { from: 0.7, to: 0 }, duration: 1500, delay: i * 750, repeat: -1, ease: 'Sine.easeOut' });
+    }
+    // Drops stretch out along the way they fly.
+    const along = (d: Phaser.GameObjects.Particles.Particle) => Phaser.Math.RadToDeg(Math.atan2(d.velocityY, d.velocityX));
+    for (const [count, size, fast] of [[9, 0.72, 430], [24, 0.36, 620]]) {
+      this.add.particles(p.x, p.y, 'toy-pixel', {
+        speed: { min: fast * 0.35, max: fast }, angle: { min: 212, max: 328 }, gravityY: 1300, lifespan: 1000, x: { min: -34, max: 34 }, rotate: { onEmit: (d) => (d ? along(d) : 0), onUpdate: along },
+        scaleX: { start: size * 1.5, end: size * 0.7 }, scaleY: { start: size * 0.7, end: size * 0.5 }, deathZone: floor(p.y + 24), tint: [fill, light, dark], emitting: false,
+      }).setDepth(60).explode(count);
+    }
   }
 }

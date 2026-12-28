@@ -15,7 +15,7 @@ import { duckMusic, playMusic } from './music.ts';
 import { play } from './sfx.ts';
 import type { ForageData } from './forage-scene.ts';
 import { isDuo, keyOf, shared, terrainOf, type MatchSetup, type Seat } from './state.ts';
-import { C, H, W, hex, label } from './theme.ts';
+import { C, H, W, hex, label, spot, panel, title } from './theme.ts';
 
 /** Foraging lasts a while longer than the fight itself, so there is time to find a good word. */
 const FORAGE_EXTRA_MS = 10_000;
@@ -63,7 +63,7 @@ export abstract class ConquestScene extends BaseScene {
     this.selected = null; this.moving = null; this.busy = false; this.over = false; this.away = false; this.time.paused = false;
     this.drawMap();
     this.hud = this.add.container(0, 0);
-    this.toastText = label(this, W / 2, H / 2, '', 56, C.gold).setDepth(500).setAlpha(0).setStroke(hex(C.ink), 12);
+    this.toastText = title(this, W / 2, H / 2, '', 64).setDepth(500).setAlpha(0);
     this.drawTools();
     this.cursor = owned(this.g, this.me)[0];
     this.refresh();
@@ -83,10 +83,10 @@ export abstract class ConquestScene extends BaseScene {
   protected abstract under(x: number, y: number): number;
   protected listen(zone: Phaser.GameObjects.Zone): void {
     zone.setInteractive();
-    zone.on('pointermove', (p: Phaser.Input.Pointer) => { const id = this.under(p.x, p.y); if (id >= 0 && id !== this.cursor && !this.moving) { this.cursor = id; this.refresh(); } });
+    zone.on('pointermove', (p: Phaser.Input.Pointer) => { const id = this.under(spot(p).x, spot(p).y); if (id >= 0 && id !== this.cursor && !this.moving) { this.cursor = id; this.refresh(); } });
     zone.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.dialog || this.moving) return;
-      const id = this.under(p.x, p.y);
+      const id = this.under(spot(p).x, spot(p).y);
       if (id >= 0) { this.cursor = id; this.press(id); } else { this.selected = null; this.refresh(); }
     });
   }
@@ -111,16 +111,16 @@ export abstract class ConquestScene extends BaseScene {
   // ---- input ----
   protected onAction(a: Action, pad: number): void {
     if (this.away) return;
-    // Each player's controls only work on their own turn, except to pause.
+    // Each player's controls only work on their own turn, but player 1 can pause at any time, and only they can.
     const { human } = this.turnSeat;
-    if (this.duo && human !== null && a !== 'menu' && !padSeats.may(human, pad)) return;
+    if (a === 'menu' ? !padSeats.may(0, pad) : this.duo && human !== null && !padSeats.may(human, pad)) return;
     if (this.moving) { this.adjustMove(a); return; }
     if (a === 'left' || a === 'right' || a === 'up' || a === 'down') this.steer(a);
     if (a === 'ok') this.press(this.cursor);
     if (a === 'submit') this.finishTurn();
-    if (a === 'menu' || (a === 'back' && this.selected === null)) {
+    if (a === 'menu' || (a === 'back' && this.selected === null && padSeats.may(0, pad))) {
       this.pauseMenu();
-    } else if (a === 'back') { this.selected = null; play('undo'); this.refresh(); }
+    } else if (a === 'back' && this.selected !== null) { this.selected = null; play('undo'); this.refresh(); }
   }
 
   protected pauseMenu(): void {
@@ -237,7 +237,7 @@ export abstract class ConquestScene extends BaseScene {
     const rack = shared.lex.dealRack(Math.random);
     const [a, d] = [from, to].map((p) => {
       const seat = this.seats[g.patches[p].owner];
-      return answerBattle(shared.lex, rack, g.patches[p].squad.length, seat.animal, seat.skill, Math.random);
+      return answerBattle(shared.lex, rack, g.patches[p].squad.length, seat.animal, Math.random);
     });
     const settle = (helpers: number, words?: string[]) => {
       const attacker = this.animal(g.patches[from].owner).name, defender = this.animal(g.patches[to].owner).name;
@@ -273,11 +273,11 @@ export abstract class ConquestScene extends BaseScene {
     // The winner faces whoever they beat. Out early, the player sees who is still standing.
     const happy = winner ?? this.g.turn, other = won ? this.seats.findIndex((_, i) => i !== happy) : happy;
     const hero = (i: number) => ({ key: this.animal(i).id, mood: i === happy ? 'happy' as const : 'sad' as const });
-    const { words, bestWord } = this.g.players[this.me], rounds = `${this.g.round} round${this.g.round > 1 ? 's' : ''}`;
+    const { words, bestWord } = this.g.players[this.me], many = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`, rounds = many(this.g.round, 'round');
     const [left, right] = duo ? [0, 1].map((h) => this.seats.findIndex((s) => s.human === h)) : [this.me, other];
-    const tally = (i: number) => `${this.animal(i).name}: ${this.g.players[i].words} words${this.g.players[i].bestWord ? `, best ${this.g.players[i].bestWord.toUpperCase()}` : ''}`;
+    const tally = (i: number) => `${this.animal(i).name}: ${many(this.g.players[i].words, 'word')}${this.g.players[i].bestWord ? `, best ${this.g.players[i].bestWord.toUpperCase()}` : ''}`;
     this.choose(won && !duo ? `${biome.name} is yours!` : winner === null ? 'You are out of animals!' : `${this.animal(winner).name} rules ${biome.name}`,
-      duo ? `Won in ${rounds}\n${tally(left)}\n${tally(right)}` : `${rounds}  -  ${words} words${bestWord ? `  -  best: ${bestWord.toUpperCase()}` : ''}`,
+      duo ? `Won in ${rounds}\n${tally(left)}\n${tally(right)}` : `${rounds}  -  ${many(words, 'word')}${bestWord ? `  -  best: ${bestWord.toUpperCase()}` : ''}`,
       ['Play again', 'Menu'], (i) => (i === 0 ? this.scene.restart(this.setup) : this.scene.start('menu')), undefined,
       { card: { tone: won || duo ? 'win' : 'lose', left: hero(left), right: hero(right) } });
   }
@@ -295,7 +295,7 @@ export abstract class ConquestScene extends BaseScene {
     const bonus = stampedeAnimals(this.g);
     const round = [label(this, W / 2, 48, `Round ${this.g.round}`, 40, C.gold), label(this, W / 2, 96, bonus ? `Stampede +${bonus}` : this.setup.biome.name, 28, bonus ? C.red : C.cream)];
     round.forEach((t) => t.setStroke(hex(C.ink), 10));
-    this.hud.add(round);
+    this.hud.add([panel(this, W / 2, 72, 330, 124), ...round]);
   }
   /** A round portrait for each player, ringed by the berries they have gathered. */
   private badges(): void {

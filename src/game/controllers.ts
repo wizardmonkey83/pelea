@@ -17,7 +17,11 @@ export class PadSeats {
     if (!duo) this.holders = [this.last !== null && connected.includes(this.last) ? this.last : null];
     else this.holders = connected.length >= 2 ? [connected[0], connected[1]] : [null, connected[0] ?? null];
   }
-  end(): void { this.holders = []; }
+  /** Seats two players on the devices they joined with. The match keeps them there. */
+  pair(first: number | null, second: number | null): void { this.duo = true; this.holders = [first, second]; }
+  end(): void { this.holders = []; this.duo = false; }
+  /** The controller used most recently, or null for the keyboard. */
+  get recent(): number | null { return this.last; }
 
   /** Players whose controller has gone. */
   lost(connected: number[]): number[] {

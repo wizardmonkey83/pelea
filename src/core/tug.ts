@@ -1,4 +1,4 @@
-import type { Animal, Skill } from './animals.ts';
+import type { Animal } from './animals.ts';
 import { chooseWord } from './ai.ts';
 import type { Rng } from './rng.ts';
 import { RACK_SIZE, canSpell, scoreWord, type Lexicon } from './words.ts';
@@ -63,11 +63,11 @@ export class Tug {
   get lead(): number { return this.totals[0] - this.totals[1]; }
   get winner(): number | null { return this.lead === 0 ? null : this.lead > 0 ? 0 : 1; }
 
-  aiWord(animal: Animal, skill: Skill): string | null {
+  aiWord(animal: Animal): string | null {
     const left = this.lex.solve(this.rack).filter((c) => !this.used.has(c.word) && c.word.length > 2);
-    return chooseWord(left, animal, skill, this.rng)?.word ?? null;
+    return chooseWord(left, animal, this.rng)?.word ?? null;
   }
-  aiPause(animal: Animal, skill: Skill): number { return skill.thinkMs * animal.pace * 0.38 * (0.7 + this.rng() * 0.6); }
+  aiPause(animal: Animal): number { return animal.thinkMs * 0.38 * (0.7 + this.rng() * 0.6); }
 
   private deal(): void { this.rack = this.lex.dealRack(this.rng, 40); this.used.clear(); this.dealtAt = this.claims.length; }
 }
