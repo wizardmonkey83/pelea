@@ -2731,10 +2731,6 @@ bisque||a thick cream soup made from shellfish
 bistro||a small informal restaurant
 bistros|bistro|plural of bistro: a small informal restaurant
 bit||a small piece or quantity of something
-bitched|bitch|form of bitch: complain
-bitchier|bitchy|more bitchy: marked by or arising from malice
-bitching|bitch|form of bitch: complain
-bitchy||marked by or arising from malice
 bite||to grip, cut off, or tear with or as if with the teeth or jaws
 bites|bit|plural of bit: a small piece or quantity of something
 biting|bite|form of bite: to grip, cut off, or tear with or as if with the teeth or jaws
@@ -3197,9 +3193,6 @@ bonus||anything that tends to arouse
 bonuses|bonus|plural of bonus: anything that tends to arouse
 bony||being very thin
 boo||show displeasure, as after a performance or speech
-boobed|boob|form of boob: commit a faux pas or a fault or make a serious mistake
-boobies|booby|plural of booby: an ignorant or foolish person
-boobing|boob|form of boob: commit a faux pas or a fault or make a serious mistake
 booby||an ignorant or foolish person
 boodle||informal terms for money
 boodles|boodle|plural of boodle: informal terms for money
@@ -5128,10 +5121,8 @@ chimp||intelligent somewhat arboreal ape of equatorial African forests
 chimps|chimp|plural of chimp: intelligent somewhat arboreal ape of equatorial African forests
 chin||the protruding part of the lower jaw
 china||high quality porcelain originally made only in China
-chink||a narrow opening as e.g. between planks in a wall
 chinked||having narrow opening filled
 chinking|chink|form of chink: fill the chinks of, as with caulking
-chinks|chink|plural of chink: a narrow opening as e.g. between planks in a wall
 chinless||having a receding chin
 chinned|chin|form of chin: raise oneself while hanging from one's hands until one's chin is level with the...
 chinning|chin|form of chin: raise oneself while hanging from one's hands until one's chin is level with the...
@@ -6728,8 +6719,6 @@ crest||the top line of a hill, mountain, or wave
 crested||bearing an heraldic device
 cresting|crest|form of crest: reach a high point
 crests|crest|plural of crest: the top line of a hill, mountain, or wave
-cretin||a person of subnormal intelligence
-cretins|cretin|plural of cretin: a person of subnormal intelligence
 crevasse||a deep fissure
 crevice||a long narrow depression in a surface
 crevices|crevice|plural of crevice: a long narrow depression in a surface
@@ -6770,9 +6759,6 @@ crinkle||a slight depression or fold in the smoothness of a surface
 crinkled||uneven by virtue of having wrinkles or waves
 crinkles|crinkle|plural of crinkle: a slight depression or fold in the smoothness of a surface
 crinkly||uneven by virtue of having wrinkles or waves
-cripple||deprive of strength or efficiency
-crippled||disabled in the feet or legs
-cripples|cripple|form of cripple: deprive of strength or efficiency
 crises|crisis|plural of crisis: an unstable situation of extreme danger or difficulty
 crisis||an unstable situation of extreme danger or difficulty
 crisp||clearly defined
@@ -9172,8 +9158,6 @@ dyers|dyer|plural of dyer: someone whose job is to dye cloth
 dyes|dye|form of dye: color with dye
 dyestuff||a usually soluble substance for staining or coloring e.g. fabrics or hair
 dying|die|form of die: pass from physical life and lose all bodily attributes and functions necessary to...
-dyke||enclose with a dike
-dykes|dyke|plural of dyke: a barrier constructed to contain the flow of water or to keep out the sea
 dynamic||characterized by action or forcefulness or force of personality
 dynamics||the branch of mechanics concerned with the forces that cause motions of bodies
 dynamism||any of the various theories or doctrines or philosophical systems that attempt to...
@@ -10357,10 +10341,6 @@ faded||having lost freshness or brilliance of color
 fades|fade|form of fade: become less clearly visible or distinguishable
 fading|fade|form of fade: become less clearly visible or distinguishable
 fads|fad|plural of fad: an interest followed with exaggerated zeal
-fagged||drained of energy or effectiveness
-fagging|fag|form of fag: act as a servant for older boys, in British public schools
-fagot||a bundle of sticks and branches bound together
-fagots|fagot|plural of fagot: a bundle of sticks and branches bound together
 fail||fail to do something
 failed|fail|form of fail: fail to do something
 failing|fail|form of fail: fail to do something
@@ -11901,8 +11881,6 @@ fryers|fryer|plural of fryer: flesh of a medium-sized young chicken suitable for
 frying||cooking in fat or oil in a pan or griddle
 fuchsia||any of various tropical shrubs widely cultivated for their showy drooping purplish...
 fuchsias|fuchsia|plural of fuchsia: any of various tropical shrubs widely cultivated for their showy drooping purplish...
-fucker||a stupid despised man
-fuckers|fucker|plural of fucker: a stupid despised man
 fuddle||a confused multitude of things
 fuddled||very drunk
 fuddles|fuddle|plural of fuddle: a confused multitude of things
@@ -12517,7 +12495,6 @@ gimlet||a cocktail made of gin or vodka and lime juice
 gimlets|gimlet|plural of gimlet: a cocktail made of gin or vodka and lime juice
 gimmick||a drawback or difficulty that is not readily evident
 gimmicks|gimmick|plural of gimmick: a drawback or difficulty that is not readily evident
-gimpy||disabled in the feet or legs
 gin||strong liquor flavored with juniper berries
 ginger||perennial plants having thick branching aromatic rhizomes and leafy reedlike stems
 gingered|ginger|form of ginger: add ginger to in order to add flavor
@@ -12809,7 +12786,6 @@ golfer||someone who plays the game of golf
 golfers|golfer|plural of golfer: someone who plays the game of golf
 golfing||playing golf
 golfs|golf|plural of golf: a game played on a large open course with 9 or 18 holes
-golliwog||a grotesque black doll
 gonad||a gland in which gametes (sex cells) are produced
 gonads|gonad|plural of gonad: a gland in which gametes (sex cells) are produced
 gondola||long narrow flat-bottomed boat propelled by sculling
@@ -12845,8 +12821,6 @@ goofs|goof|form of goof: commit a faux pas or a fault or make a serious mistake
 goofy||ludicrous, foolish
 googlies|googly|plural of googly: a cricket ball bowled as if to break one way that actually breaks in the opposite...
 googly||a cricket ball bowled as if to break one way that actually breaks in the opposite...
-gook||any thick, viscous matter
-gooks|gook|plural of gook: any thick, viscous matter
 goon||an awkward stupid person
 goons|goon|plural of goon: an awkward stupid person
 goop||any thick, viscous matter
@@ -18335,8 +18309,6 @@ middy||blouse with a sailor collar
 midfield||the middle part of a playing field (as in football or lacrosse)
 midge||minute two-winged mosquito-like fly lacking biting mouthparts
 midges|midge|plural of midge: minute two-winged mosquito-like fly lacking biting mouthparts
-midget||a person who is markedly small
-midgets|midget|plural of midget: a person who is markedly small
 midland||the interior part of a country
 midlands|midland|plural of midland: the interior part of a country
 midmost||the middle or central part or point
@@ -18744,9 +18716,6 @@ molecule||the simplest structural unit of an element or compound
 molehill||a mound of earth made by moles while burrowing
 moles|mol|plural of mol: the molecular weight of a substance expressed in grams
 moleskin||a durable cotton fabric with a velvety nap
-molest||annoy continually or chronically
-molested|molest|form of molest: annoy continually or chronically
-molests|molest|form of molest: annoy continually or chronically
 moll||the girlfriend of a gangster
 mollify||cause to be more favorably inclined
 molls|moll|plural of moll: the girlfriend of a gangster
@@ -19092,7 +19061,6 @@ muggings|mugging|plural of mugging: assault with intent to rob
 muggins||a person who lacks good judgment
 muggy||hot or warm and humid
 mugs|mug|plural of mug: the quantity that can be held in a mug
-mulatto||an offspring of a black and a white parent
 mulberry||any of several trees of the genus Morus having edible fruit that resembles the...
 mulch||a protective covering of rotting vegetable matter spread to reduce evaporation and...
 mulched|mulch|form of mulch: cover with mulch
@@ -19563,8 +19531,6 @@ nieces|niece|plural of niece: a daughter of your brother or sister
 niftier|nifty|more nifty: very good
 niftiest|nifty|most nifty: very good
 nifty||very good
-niggard||a selfish person who is unwilling to give or spend
-niggards|niggard|plural of niggard: a selfish person who is unwilling to give or spend
 niggle||worry unnecessarily or excessively
 niggled|niggle|form of niggle: worry unnecessarily or excessively
 niggles|niggle|form of niggle: worry unnecessarily or excessively
@@ -20285,7 +20251,6 @@ organism||a living thing that has the ability to act or function independently
 organist||a person who plays an organ
 organize||create (as an entity)
 organs|organ|plural of organ: a fully differentiated structural and functional unit in an animal that is...
-orgies|orgy|plural of orgy: any act of immoderate indulgence
 orient||be oriented
 oriental||denoting or characteristic of countries of the Far East
 oriented||adjusted or located in relation to surroundings or circumstances
@@ -21738,11 +21703,6 @@ pirate||someone who uses another person's words or ideas as if they were his own
 pirated|pirate|form of pirate: copy illegally
 pirates|pirate|plural of pirate: someone who uses another person's words or ideas as if they were his own
 pirating|pirate|form of pirate: copy illegally
-piss||eliminate urine
-pissed||aroused to impatience or anger
-pisser||a person who urinates
-pissers|pisser|plural of pisser: a person who urinates
-pisses|piss|form of piss: eliminate urine
 piste||a flat rectangular area for fencing bouts
 pistes|piste|plural of piste: a flat rectangular area for fencing bouts
 pistil||the female ovule-bearing part of a flower composed of ovary and style and stigma
@@ -23247,7 +23207,6 @@ queerer|queer|more queer: beyond or deviating from the usual or expected
 queerest|queer|most queer: beyond or deviating from the usual or expected
 queering|queer|form of queer: put in a dangerous, disadvantageous, or difficult position
 queerly||in a strange manner
-queers|queer|form of queer: put in a dangerous, disadvantageous, or difficult position
 quell||suppress or crush completely
 quelled|quell|form of quell: suppress or crush completely
 quelling|quell|form of quell: suppress or crush completely
@@ -23563,7 +23522,6 @@ ranting||a loud bombastic declamation expressed with strong emotion
 rants|rant|plural of rant: a loud bombastic declamation expressed with strong emotion
 rap||strike sharply
 rapacity||extreme gluttony
-raped|rap|form of rap: strike sharply
 rapid||done or occurring in a brief period of time
 rapider|rapid|more rapid: done or occurring in a brief period of time
 rapidest|rapid|most rapid: done or occurring in a brief period of time
@@ -24449,9 +24407,6 @@ retains|retain|form of retain: hold back within
 retake||a shot or scene that is photographed again
 retakes|retake|plural of retake: a shot or scene that is photographed again
 retaking||the act of taking something back
-retard||cause to move more slowly or operate at a slower rate
-retarded||relatively slow in mental or emotional or physical development
-retards|retard|form of retard: cause to move more slowly or operate at a slower rate
 retch||eject the contents of the stomach through the mouth
 retched|retch|form of retch: eject the contents of the stomach through the mouth
 retches|retch|form of retch: eject the contents of the stomach through the mouth
@@ -26598,10 +26553,6 @@ shirt||a garment worn on the upper half of the body
 shirting||any of various fabrics used to make men's shirts
 shirts|shirt|plural of shirt: a garment worn on the upper half of the body
 shirty||ill-tempered or annoyed
-shithead||a stupid person
-shitted|shit|form of shit: give away information about somebody
-shittier|shitty|more shitty: very bad
-shitting|shit|form of shit: give away information about somebody
 shiver||tremble convulsively, as from fear or excitement
 shivered|shiver|form of shiver: tremble convulsively, as from fear or excitement
 shivers|shiver|form of shiver: tremble convulsively, as from fear or excitement
@@ -27449,7 +27400,6 @@ slurs|slur|plural of slur: a curved line spanning notes that are to be played le
 slush||partially melted snow
 slushier|slushy|more slushy: being or resembling melting snow
 slushy||being or resembling melting snow
-sluttish||characteristic of or befitting a slut or slattern
 sly||marked by skill in deception
 slyer|sly|more sly: marked by skill in deception
 slyest|sly|most sly: marked by skill in deception
@@ -33309,10 +33259,6 @@ welled|well|form of well: come up, as of a liquid
 welling|well|form of well: come up, as of a liquid
 wellness||a healthy state of wellbeing free from disease
 wells|well|plural of well: a deep hole or shaft dug or drilled to obtain water or oil or gas or brine
-welsh||cheat by avoiding payment of a gambling debt
-welshed|welsh|form of welsh: cheat by avoiding payment of a gambling debt
-welshes|welsh|form of welsh: cheat by avoiding payment of a gambling debt
-welshing|welsh|form of welsh: cheat by avoiding payment of a gambling debt
 welt||a raised or strengthened seam
 welted|welt|form of welt: put a welt on
 welter||a confused multitude of things
@@ -33501,7 +33447,6 @@ whopper||a gross untruth
 whoppers|whopper|plural of whopper: a gross untruth
 whopping||extremely
 whops|whop|form of whop: hit hard
-whoring|whore|form of whore: have unlawful sex with a whore
 whorl||a round shape formed by a series of concentric circles
 whorled||in the shape of a coil
 whorls|whorl|plural of whorl: a round shape formed by a series of concentric circles

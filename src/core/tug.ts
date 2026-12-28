@@ -1,5 +1,5 @@
 import type { Animal } from './animals.ts';
-import { chooseWord } from './ai.ts';
+import { chooseWord, huntMs } from './ai.ts';
 import type { Rng } from './rng.ts';
 import { RACK_SIZE, canSpell, scoreWord, type Lexicon } from './words.ts';
 
@@ -7,6 +7,9 @@ export const TUG_MS = 90_000;
 export const TUG_RACK_MS = 20_000;
 /** How far ahead you must be, in points, to pull your rival over. */
 export const ROPE = 40;
+
+/** A rival's pace here, as a share of the time it would take over the same word in battle. */
+const PULL = 0.48;
 
 export type ClaimResult = 'claimed' | 'taken' | 'invalid' | 'over';
 export type TugEvent = 'rack' | 'over';
@@ -67,7 +70,8 @@ export class Tug {
     const left = this.lex.solve(this.rack).filter((c) => !this.used.has(c.word) && c.word.length > 2);
     return chooseWord(left, animal, this.rng)?.word ?? null;
   }
-  aiPause(animal: Animal): number { return animal.thinkMs * 0.38 * (0.7 + this.rng() * 0.6); }
+  /** How long a rival takes to play a word. */
+  aiPause(animal: Animal, word: string | null): number { return PULL * huntMs(animal, word?.length ?? 3, this.rng); }
 
   private deal(): void { this.rack = this.lex.dealRack(this.rng, 40); this.used.clear(); this.dealtAt = this.claims.length; }
 }

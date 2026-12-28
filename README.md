@@ -31,7 +31,7 @@ There are two games:
 
 Pick the game and the number of players first; a second player joins by pressing A (or Enter, to use or share the keyboard). Then everyone picks an animal, and player 1 picks the map and starts the match. From there player 1 runs the game: only they can pause, change settings or leave.
 
-There are four maps (savanna, tundra, jungle and desert) and six animals. As a rival, each animal has its own IQ, which decides how good its words are and how fast it finds them: Escarcha the penguin 70, Brasa the lion 85, Tempano the polar bear 100, Mango the toucan 115, Duna the fennec fox 130 and Cieno the crocodile 150. The winner of a battle finishes it with that animal's own trick.
+There are four maps (savanna, tundra, jungle and desert) and six animals. As a rival, each animal has its own IQ, which decides how good its words are and how fast it finds them. They run from Escarcha the penguin (70), who never gets past four letters, through Brasa the lion (85), Tempano the polar bear (100), Mango the toucan (115) and Duna the fennec fox (130) to Cieno the crocodile (150), who knows the whole dictionary and uses every letter whenever a word does. The winner of a battle finishes it with that animal's own trick.
 
 If a controller disconnects mid-match, the game pauses until that player reconnects or switches to the keyboard. Settings > Controls lists every button.
 
