@@ -4,8 +4,9 @@ import spanish from '../core/letter-values-es.json' with { type: 'json' };
 import { options } from './save.ts';
 import { shared } from './state.ts';
 
-const FILES: Record<Language, { words: string; meanings: string }> = {
-  en: { words: 'words.txt', meanings: 'definitions.txt' }, es: { words: 'words-es.txt', meanings: 'definitions-es.txt' },
+/** What each language is played with. English has the letter values that `Lexicon` starts with. */
+const FILES: Record<Language, { words: string; meanings: string; values?: Record<string, number> }> = {
+  en: { words: 'words.txt', meanings: 'definitions.txt' }, es: { words: 'words-es.txt', meanings: 'definitions-es.txt', values: spanish },
 };
 /** Spanish takes about a second to take in, so it is done a few milliseconds at a time and the screen never freezes. */
 const SLICE_MS = 7, BITE = 400;
@@ -30,10 +31,10 @@ async function fill<T extends { add(lines: string[]): void }>(into: T, from: Pro
   return into;
 }
 async function load(language: Language): Promise<Book> {
-  const { words, meanings } = FILES[language];
+  const { words, meanings, values } = FILES[language];
   // Meanings are a nicety: without them the game still plays.
   const told = fill(new Definitions('', language), lines(meanings)).catch((err: unknown) => { console.error(err); return undefined; });
-  const lex = await fill(language === 'es' ? new Lexicon('', spanish) : new Lexicon(''), lines(words));
+  const lex = await fill(new Lexicon('', values), lines(words));
   return { lex, defs: await told };
 }
 

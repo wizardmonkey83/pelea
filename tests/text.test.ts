@@ -4,6 +4,7 @@ import { Definitions } from '../src/core/definitions.ts';
 import { BIOMES } from '../src/core/map.ts';
 import { Lexicon } from '../src/core/words.ts';
 import { CONTROLS } from '../src/game/controls.ts';
+import { LANGUAGES, languageOf } from '../src/game/languages.ts';
 import { recap } from '../src/game/recap.ts';
 import { T, keyName, setText, type Text } from '../src/game/text.ts';
 
@@ -34,6 +35,19 @@ describe('translations', () => {
     setText('es');
     const keys = new Set(CONTROLS.flatMap((c) => c.rows.flatMap(([, ...devices]) => devices.flat())));
     expect([...keys].filter((k) => k.length > 1 && keyName(k) === k).sort()).toEqual(['Esc', 'Start']);
+  });
+});
+
+describe('the list of languages', () => {
+  it('has each one once, with its own wording', () => {
+    expect(new Set(LANGUAGES.map((l) => l.id)).size).toBe(LANGUAGES.length);
+    expect(new Set(LANGUAGES.map((l) => inLanguage(l.id).language)).size).toBe(LANGUAGES.length);
+    for (const { letter } of LANGUAGES) expect([...letter]).toHaveLength(1);
+  });
+  it('falls back to the first when a saved choice is missing or unknown', () => {
+    expect(languageOf('es').name).toBe('Español');
+    expect(languageOf(undefined).id).toBe('en');
+    expect(languageOf('xx').id).toBe('en');
   });
 });
 

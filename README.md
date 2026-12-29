@@ -29,9 +29,9 @@ There are two games:
 - **Conquest:** take over a 12-patch map, one word battle at a time, against one to three computer rivals or a second player on the same screen. A word stays hidden once it is played, until both players are done. Two players get different letters worth the same in total, so there is nothing to copy.
 - **Tug-of-war:** every word pulls the rope; get 40 points ahead to drag the other team into the pit. Using all 8 letters scores double, and the result lists everyone's words. Play against the computer or a second player on the same screen.
 
-Pick the language, the game and the number of players first; a second player joins by pressing A (or Enter, to use or share the keyboard). Then everyone picks an animal, and player 1 picks the map and starts the match. From there player 1 runs the game: only they can pause, change settings or leave.
+Pick the game and the number of players first; a second player joins by pressing A (or Enter, to use or share the keyboard). Then everyone picks an animal, and player 1 picks the map and starts the match. From there player 1 runs the game: only they can pause, change settings or leave.
 
-The game can be played in **English or Spanish**, which changes the words and letter values as well as the menus. In Spanish, Ñ is a letter of its own and accents are left off the tiles. On a keyboard without an Ñ, press the key to the right of L, or N when there is no N to use.
+The game can be played in **English or Spanish**, chosen under Settings > Language on the first screen. That changes the words and letter values as well as the menus. In Spanish, Ñ is a letter of its own and accents are left off the tiles. On a keyboard without an Ñ, press the key to the right of L, or N when there is no N to use.
 
 After a duel, a line along the bottom of the map shows what each side played, with its points and meaning, and then the word that used all the letters. When two rivals fight each other it shows only that last word.
 
@@ -55,6 +55,7 @@ Two players can use two controllers, one controller plus keyboard, or a split ke
 - `scripts/build-spanish.ts` (`npm run words:es`): the same for Spanish. The first run downloads about 120 MB of sources.
 - `scripts/english-extra.txt` and `spanish-extra.txt`: meanings written by hand, which replace the found ones.
 - `src/game/text.ts`: everything the game says, in both languages.
+- `src/game/languages.ts`: the list of languages, and how to add one.
 - `scripts/simulate.ts` (`npm run simulate`): plays AI matches to check balance.
 - `npm test`: rules tests.
 

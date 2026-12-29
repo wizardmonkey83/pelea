@@ -1,31 +1,26 @@
 import type Phaser from 'phaser';
 import { ANIMALS } from '../core/animals.ts';
-import type { Language } from '../core/definitions.ts';
 import { BIOMES } from '../core/map.ts';
 import { BaseScene, type Action, type PanelKind } from './base-scene.ts';
 import { choice } from './choice.ts';
 import { seats as padSeats } from './controllers.ts';
-import { openDictionary } from './dictionary.ts';
 import { chip } from './hints.ts';
 import { playMusic } from './music.ts';
-import { options, setOption } from './save.ts';
 import { play } from './sfx.ts';
-import { T, setText } from './text.ts';
-import { C, FACE, H, W, backdrop, buttonText, drawn, framed, label, place, plate, stand, title, type Look } from './theme.ts';
+import { T } from './text.ts';
+import { C, FACE, H, W, backdrop, buttonText, drawn, framed, label, place, plate, stand, tickMark, title, type Look } from './theme.ts';
 import { toy } from './toy.ts';
 
 const GAMES = ['conquest', 'tug'] as const;
-/** Each language by its own name, with a letter to stand for it. */
-const LANGUAGES: { id: Language; name: string; letter: string }[] = [{ id: 'en', name: 'English', letter: 'E' }, { id: 'es', name: 'Español', letter: 'Ñ' }];
 
-interface Row { name: 'game' | 'players' | 'language' | 'next' | 'quit' | PanelKind; change: () => void; plain?: boolean; /** Shown as a corner icon rather than in the list. */ corner?: PanelKind }
+interface Row { name: 'game' | 'players' | 'next' | 'quit' | PanelKind; change: () => void; plain?: boolean; /** Shown as a corner icon rather than in the list. */ corner?: PanelKind }
 
 /** The column everything stands in, and how high each row is. */
 const LEFT = 176, WIDE = 800, HALF = (WIDE - 24) / 2;
-const Y = { logo: 160, tag: 276, games: 432, about: 562, players: 640, language: 736, next: 850, quit: 954 }, TALL = 216, LOW = 80;
+const Y = { logo: 178, tag: 302, games: 484, about: 634, players: 722, next: 850, quit: 958 }, TALL = 244, LOW = 84;
 const PICKED: Look = { top: 0xffd77a, bottom: 0xffb23e, edge: 0xfff0c4, line: 3, r: 26, shade: 0.5, sheen: 0.3 }, PLAIN: Look = { top: 0x33417a, bottom: 0x1f2952, edge: 0x53659f, line: 3, r: 26, shade: 0.4 };
 
-/** The first screen: which game, how many players, and the language of everything. */
+/** The first screen: which game, and how many players. */
 export class MenuScene extends BaseScene {
   private row = 0;
   private list!: Phaser.GameObjects.Container;
@@ -70,12 +65,8 @@ export class MenuScene extends BaseScene {
     }
     this.hints.setX(LEFT + WIDE / 2 - (x - 34) / 2);
   }
-  private translate(language: Language): void {
-    setOption('language', language); setText(language);
-    // Started now, so that the words are usually ready before the match is.
-    openDictionary().catch((err: unknown) => console.error(err));
-    this.speak();
-  }
+  /** Nothing is being played here yet, so this is where the language can change. */
+  protected override translated(): void { this.speak(); this.paint(); }
 
   update(time: number): void { this.pollPads(time); }
 
@@ -83,7 +74,6 @@ export class MenuScene extends BaseScene {
     return [
       { name: 'game', change: () => { choice.game = choice.game === 'tug' ? 'conquest' : 'tug'; } },
       { name: 'players', change: () => { choice.duo = !choice.duo; } },
-      { name: 'language', change: () => this.translate(options().language === 'es' ? 'en' : 'es') },
       { name: 'next', change: () => this.next(), plain: true },
       // Only the desktop app can close itself; it serves the game from app://.
       ...(location.protocol === 'app:' ? [{ name: 'quit' as const, change: () => window.close(), plain: true }] : []),
@@ -132,35 +122,21 @@ export class MenuScene extends BaseScene {
       const view = framed(this, x, Y.games, HALF - 20, TALL - 20, id === 'tug' ? 'toy-menu-tug' : `toy-menu-${BIOMES[choice.biome].id}`, { r: 18, zoom: id === 'tug' ? 1 : 1.12, fade: 0.88 });
       this.list.add([plate(this, x, Y.games, HALF, TALL, look), view]);
       this.list.add(title(this, x, Y.games + TALL / 2 - 38, T.games[id].name, 42, picked ? undefined : ['#dfe6ff', '#a9b7e6']));
-      if (!picked) view.setTint(0x8f98c4); else this.list.add(this.tick(x + HALF / 2 - 18, Y.games - TALL / 2 + 18));
+      if (!picked) view.setTint(0x8f98c4); else this.list.add(tickMark(this, x + HALF / 2 - 18, Y.games - TALL / 2 + 18));
       zone('game', x, Y.games, HALF, TALL, () => { if (choice.game !== id) this.change(); else this.paint(); });
     });
-    /** One of two plain buttons side by side, with a small picture on it. */
-    const half = (row: 'players' | 'language', k: number, name: string, picked: boolean, icon: (x: number, y: number, colour: number) => Phaser.GameObjects.GameObject[]) => {
-      const x = side(k), y = Y[row];
-      this.list.add([plate(this, x, y, HALF, LOW, picked ? { ...PICKED, ...(on === row && { glow: C.gold }) } : PLAIN), ...icon(x - 122, y - 1, picked ? 0x7a3a10 : 0x8fa0d8), label(this, x + 28, y - 1, name, 34, picked ? 0x5a2a0c : C.mist)]);
-      zone(row, x, y, HALF, LOW, () => { if (!picked) this.change(); else this.paint(); });
-    };
-    T.players.forEach((name, k) => half('players', k, name, choice.duo === (k === 1), (x, y, colour) => [this.people(x, y, k + 1, colour)]));
-    LANGUAGES.forEach(({ id, name, letter }, k) => half('language', k, name, options().language === id, (x, y, colour) => [this.tile(x, y, colour), label(this, x, y - 1, letter, 32, options().language === id ? 0xffe9b0 : 0x1f2952)]));
+    T.players.forEach((name, k) => {
+      const x = side(k), y = Y.players, picked = choice.duo === (k === 1);
+      this.list.add([plate(this, x, y, HALF, LOW, picked ? { ...PICKED, ...(on === 'players' && { glow: C.gold }) } : PLAIN), this.people(x - 122, y - 1, k + 1, picked ? 0x7a3a10 : 0x8fa0d8), label(this, x + 28, y - 1, name, 34, picked ? 0x5a2a0c : C.mist)]);
+      zone('players', x, y, HALF, LOW, () => { if (!picked) this.change(); else this.paint(); });
+    });
     const go = (name: 'next' | 'quit', y: number, w: number, h: number, size: number, face: Look) => {
       this.list.add([plate(this, LEFT + WIDE / 2, y, w, h, on === name ? { ...face, glow: C.gold } : face), buttonText(this, LEFT + WIDE / 2, y, T[name], size)]);
       zone(name, LEFT + WIDE / 2, y, w, h, () => this.change());
     };
-    go('next', Y.next, WIDE, 100, 46, FACE.on);
+    go('next', Y.next, WIDE, 104, 46, FACE.on);
     if (rows.some((r) => r.name === 'quit')) go('quit', Y.quit, 260, 66, 28, FACE.off);
-    this.about.setText(on === 'players' ? (choice.duo ? T.pair : T.solo) : on === 'language' ? T.language : T.games[choice.game].about);
-  }
-  /** A tick in a green circle. */
-  private tick(x: number, y: number): Phaser.GameObjects.Image {
-    return place(this, x, y, drawn(this, 'ui-tick', 52, 52, (c) => {
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(26, 26, 23, 0, Math.PI * 2); c.fill(); c.fillStyle = '#3fae57'; c.beginPath(); c.arc(26, 26, 19, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#fff'; c.lineWidth = 5.5; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(17, 27); c.lineTo(24, 34); c.lineTo(36, 19); c.stroke();
-    }));
-  }
-  /** A blank letter tile. */
-  private tile(x: number, y: number, colour: number): Phaser.GameObjects.Image {
-    return place(this, x, y, drawn(this, 'ui-letter', 52, 52, (c) => { c.fillStyle = '#fff'; c.beginPath(); c.roundRect(3, 3, 46, 46, 12); c.fill(); })).setTint(colour);
+    this.about.setText(on === 'players' ? (choice.duo ? T.pair : T.solo) : T.games[choice.game].about);
   }
   /** One or two people, head and shoulders. */
   private people(x: number, y: number, n: number, colour: number): Phaser.GameObjects.Image {

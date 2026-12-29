@@ -15,7 +15,7 @@ const EN = {
     conquest: { name: 'Conquest', about: 'Take over the whole map, one word battle at a time.' },
     tug: { name: 'Tug-of-war', about: 'Every word pulls the rope. Drag your rival into the pit.' },
   },
-  players: ['1 player', '2 players'], solo: 'You against the computer.', pair: 'Two people on this screen.', language: 'Menus, words and meanings in English.',
+  players: ['1 player', '2 players'], solo: 'You against the computer.', pair: 'Two people on this screen.',
   whoPlays: 'Who is playing?', player: (n: number) => `Player ${n}`, ready: 'Ready!', keyboard: 'Keyboard', controller: 'Controller', sharing: 'Sharing the keyboard',
   press: 'Press', toJoin: 'to join', orShare: 'or Enter to share the keyboard', orUse: 'or Enter to use the keyboard',
   chooseAnimals: 'Choose your animals', chooseRival: 'Choose your rival', chooseRivals: 'Choose your rivals',
@@ -28,7 +28,7 @@ const EN = {
   /** A map's name on its own, and inside a sentence. */
   biomes: perBiome((b) => ({ name: b.name, the: b.name })), patches: perBiome((b) => b.patches.map((p) => p.name)),
   // ---- panels ----
-  settings: 'Settings', help: 'How to play', gotIt: 'Got it', sounds: 'Sounds', music: 'Music', controls: 'Controls', on: 'On', off: 'Off',
+  settings: 'Settings', help: 'How to play', gotIt: 'Got it', sounds: 'Sounds', music: 'Music', language: 'Language', languageAbout: 'Changes the menus, words and meanings.', languageLater: 'Can be changed between matches', controls: 'Controls', on: 'On', off: 'Off',
   howTo: [
     ['Goal', 'Take every patch on the map.'],
     ['Attack', 'Pick one of your patches, then a rival patch next to it.'],
@@ -95,7 +95,7 @@ const ES: Text = {
     conquest: { name: 'Conquista', about: 'Conquista todo el mapa, batalla a batalla.' },
     tug: { name: 'Tira y afloja', about: 'Cada palabra tira de la cuerda. ¡Arrastra a tu rival al foso!' },
   },
-  players: ['1 jugador', '2 jugadores'], solo: 'Tú contra la máquina.', pair: 'Dos personas en esta pantalla.', language: 'Menús, palabras y significados en español.',
+  players: ['1 jugador', '2 jugadores'], solo: 'Tú contra la máquina.', pair: 'Dos personas en esta pantalla.',
   whoPlays: '¿Quién juega?', player: (n) => `Jugador ${n}`, ready: '¡Listo!', keyboard: 'Teclado', controller: 'Mando', sharing: 'Comparte el teclado',
   press: 'Pulsa', toJoin: 'para unirte', orShare: 'o Intro para compartir el teclado', orUse: 'o Intro para usar el teclado',
   chooseAnimals: 'Elige los animales', chooseRival: 'Elige a tu rival', chooseRivals: 'Elige a tus rivales',
@@ -115,7 +115,7 @@ const ES: Text = {
     jungle: ['Agua Musgosa', 'Puerta de Lianas', 'Altillo del Loro', 'Raíz de Vapor', 'Salto Orquídea', 'Valle Zumbón', 'Laberinto Helecho', 'Corte del Escarabajo', 'Senda de Charcos', 'Cascada Frondosa', 'Bosque Tambor', 'Orilla Luciérnaga'],
     desert: ['Paso del Escorpión', 'Llano Espejismo', 'Vieja Caravana', 'Salar', 'Aguja Roja', 'Patio de Cactus', 'Pozo Seco', 'Losa del Lagarto', 'Dunas de Cristal', 'Huerto de Huesos', 'Arco del Eco', 'Noche Fresca'],
   },
-  settings: 'Ajustes', help: 'Cómo se juega', gotIt: 'Entendido', sounds: 'Sonidos', music: 'Música', controls: 'Controles', on: 'Sí', off: 'No',
+  settings: 'Ajustes', help: 'Cómo se juega', gotIt: 'Entendido', sounds: 'Sonidos', music: 'Música', language: 'Idioma', languageAbout: 'Cambia los menús, las palabras y sus significados.', languageLater: 'Se puede cambiar entre partidas', controls: 'Controles', on: 'Sí', off: 'No',
   howTo: [
     ['Objetivo', 'Conquista todas las zonas del mapa.'],
     ['Atacar', 'Elige una de tus zonas y después una zona rival que esté al lado.'],

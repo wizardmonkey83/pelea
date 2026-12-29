@@ -162,3 +162,16 @@ export function device(scene: Phaser.Scene, x: number, y: number, kind: 'pad' | 
     }
   })).setScale(size / 200 / FINE).setTint(colour);
 }
+
+/** A tick in a green circle. */
+export function tickMark(scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Image {
+  return place(scene, x, y, drawn(scene, 'ui-tick', 52, 52, (c) => {
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(26, 26, 23, 0, Math.PI * 2); c.fill(); c.fillStyle = '#3fae57'; c.beginPath(); c.arc(26, 26, 19, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 5.5; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(17, 27); c.lineTo(24, 34); c.lineTo(36, 19); c.stroke();
+  }));
+}
+/** A small letter tile. */
+export function letterTile(scene: Phaser.Scene, x: number, y: number, letter: string): Phaser.GameObjects.GameObject[] {
+  const face = drawn(scene, 'ui-letter', 56, 56, (c) => { c.fillStyle = '#fff'; c.beginPath(); c.roundRect(3, 3, 50, 50, 13); c.fill(); });
+  return [place(scene, x, y, face).setTint(C.cream), label(scene, x, y - 1, letter, 34, C.ink)];
+}

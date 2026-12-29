@@ -1,4 +1,5 @@
 import type { Language } from '../core/definitions.ts';
+import { languageOf } from './languages.ts';
 
 export interface Options { sound: boolean; music: boolean; language: Language }
 const KEY = 'pelea-save';
@@ -6,7 +7,7 @@ const KEY = 'pelea-save';
 function read(): Options {
   let was: Partial<Options> = {};
   try { was = (JSON.parse(localStorage.getItem(KEY) ?? '{}') as { options?: Partial<Options> }).options ?? {}; } catch { /* Nothing kept, or nothing readable. */ }
-  return { sound: was.sound !== false, music: was.music !== false, language: was.language === 'es' ? 'es' : 'en' };
+  return { sound: was.sound !== false, music: was.music !== false, language: languageOf(was.language).id };
 }
 const saved = read();
 
