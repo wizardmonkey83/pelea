@@ -39,6 +39,8 @@ export abstract class BaseScene extends Phaser.Scene {
   protected joins = true;
   /** Milliseconds on this scene's clock. Unlike Phaser's `time.now`, it stands still while the scene is paused. */
   now = 0;
+  /** When the key or button being handled was pressed, on the same clock. A frame is too coarse to settle a race. */
+  protected pressedAt = 0;
   private shown: Dialog | null = null;
   /** Who may answer the open dialog in a two-player match. Unless it is meant for player 2, that is player 1, who runs the game. */
   private asked: number | null = null;
@@ -55,10 +57,13 @@ export abstract class BaseScene extends Phaser.Scene {
   protected setupInput(): void {
     sharpen(this);
     this.dialog = null; this.fresh = true; this.held.clear(); this.resumed = false;
+    this.skipped = 0; this.now = this.polledAt = this.game.loop.now;
     // Read keys from the window: Phaser replays its queue when several arrive in one frame, doubling letters.
     const onKeyDown = (e: KeyboardEvent) => {
       if (!this.scene.isActive()) return;
       seats.use(null);
+      // Just after a pause, the time spent paused is not known until the next frame.
+      this.pressedAt = this.resumed ? this.now : e.timeStamp - this.skipped;
       if (['Tab', 'ArrowUp', 'ArrowDown', ' ', 'Backspace'].includes(e.key)) e.preventDefault();
       if (!this.dialog && this.onKey(e)) return;
       const action = KEYS[e.key];
@@ -86,14 +91,16 @@ export abstract class BaseScene extends Phaser.Scene {
 
   protected pollPads(now: number): void {
     if (this.resumed) { this.skipped += now - this.polledAt; this.resumed = false; }
-    this.polledAt = now; this.now = now - this.skipped;
+    const last = this.polledAt; this.polledAt = now; this.now = now - this.skipped;
     const list = pads(), connected = list.map((p) => p.index);
     for (const slot of this.held.keys()) if (!connected.includes(slot)) this.held.delete(slot);
     const lost = seats.lost(connected);
     if (lost.length) { this.onLost(lost); return; }
-    const pressed: [Action, number][] = [];
+    const pressed: [Action, number, number][] = [];
     list.forEach((pad) => {
       const slot = pad.index;
+      // Controllers note when they last changed. Without a believable time, this frame will have to do.
+      const at = pad.timestamp > last ? Math.min(pad.timestamp, performance.now()) : now;
       const before = this.held.get(slot) ?? new Map<Action, number>();
       const down = new Set<Action>(BUTTONS.filter(([b]) => pad.buttons[b]?.pressed).map(([, a]) => a));
       const [x = 0, y = 0] = pad.axes;
@@ -105,15 +112,16 @@ export abstract class BaseScene extends Phaser.Scene {
         const repeats = a === 'left' || a === 'right';
         if (next === undefined) {
           // Buttons already held when a scene opens must be released first.
-          if (!this.fresh) pressed.push([a, slot]);
+          if (!this.fresh) pressed.push([a, slot, at]);
           after.set(a, now + 320);
-        } else if (repeats && now >= next) { pressed.push([a, slot]); after.set(a, now + 130); } else after.set(a, next);
+        } else if (repeats && now >= next) { pressed.push([a, slot, now]); after.set(a, now + 130); } else after.set(a, next);
       }
       this.held.set(slot, after);
     });
     this.fresh = false;
-    for (const [a, slot] of pressed) {
+    for (const [a, slot, at] of pressed.sort((p, q) => p[2] - q[2])) {
       if (!this.scene.isActive()) break;
+      this.pressedAt = at - this.skipped;
       if (this.joins && !STEERING.includes(a) && seats.join(slot)) { play('good'); continue; }
       seats.use(slot);
       this.route(a, slot);
