@@ -121,7 +121,7 @@ export class ToyBattleScene extends BattleScene {
   /** How many of the rival's letters are up. All of them rise by the time it is ready, so the length of its word stays secret. */
   private risen(): number {
     const { answer: { timeMs }, done } = this.sides[1];
-    return Math.floor(RACK_SIZE * (done ? 1 : Math.min(1, (this.now - this.startedAt) / Math.min(timeMs, BATTLE_MS))));
+    return Math.floor(RACK_SIZE * (done ? 1 : Math.min(1, this.elapsed / Math.min(timeMs, BATTLE_MS))));
   }
 
   // ---- the fight ----
@@ -275,7 +275,10 @@ export class ToyBattleScene extends BattleScene {
     this.words.forEach((w) => w.destroy()); this.words = [];
     const card = this.add.container(0, 0).setDepth(130), x = 660, y = 770;
     dressCard(this, card, x, y, 1080, 290, title, { tone, left: this.hero(0), right: this.hero(1) });
-    card.add([label(this, x, y + 24, lines.join('\n'), 30, CARD_INK), button(this, x, y + 214, 320, T.continue, () => this.leave(), { h: 84, size: 36 })]);
+    const text = label(this, x, y + 24, lines.join('\n'), 30, CARD_INK);
+    // Between the two portraits.
+    text.setScale(Math.min(1, 560 / text.width));
+    card.add([text, button(this, x, y + 214, 320, T.continue, () => this.leave(), { h: 84, size: 36 })]);
     popIn(this, card, x, y);
   }
 }

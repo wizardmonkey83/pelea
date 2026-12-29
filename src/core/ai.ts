@@ -24,7 +24,7 @@ export function answerBattle(lex: Lexicon, rack: string, squad: number, animal: 
   if (squad < 2) return NO_ANSWER;
   const choice = chooseWord(lex.solve(rack, squad), animal, rng, squad);
   if (!choice) return NO_ANSWER;
-  return { word: choice.word, score: choice.score, timeMs: huntMs(animal, choice.word.length, rng), solvedAll: choice.word.length === RACK_SIZE };
+  return { word: choice.word, score: choice.score, timeMs: Math.round(huntMs(animal, choice.word.length, rng)), solvedAll: choice.word.length === RACK_SIZE };
 }
 
 /** Rough odds from squad sizes alone; an extra letter matters less once squads are large. */

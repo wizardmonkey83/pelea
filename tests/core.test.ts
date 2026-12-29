@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { answerBattle, decide } from '../src/core/ai.ts';
 import { ANIMALS } from '../src/core/animals.ts';
 import {
-  BASKET_SIZE, NO_ANSWER, attackerWins, callHelper, canCallHelper, endTurn, forage, lateStart, moveSquad, moveTargets, newConquest,
+  BASKET_SIZE, NO_ANSWER, attackerWins, callHelper, canCallHelper, endTurn, forage, lateStart, moveSquad, moveTargets, newConquest, raceTimes,
   resolveBattle, targets, type Answer, type Conquest,
 } from '../src/core/conquest.ts';
 import { BIOMES, MAP_H, MAP_W, SAVANNA, buildTerrain, drawOrder } from '../src/core/map.ts';
@@ -105,6 +105,14 @@ describe('conquest', () => {
     expect(attackerWins(ans(5, 900), ans(5, 1000))).toBe(true);
     expect(attackerWins(ans(5, 1100), ans(5, 1000))).toBe(false);
     expect(attackerWins(NO_ANSWER, NO_ANSWER)).toBe(false);
+  });
+  it('shows tied times closely enough to tell who was faster', () => {
+    expect(raceTimes(9000, 5000)).toEqual(['5.0', '9.0']);
+    expect(raceTimes(5041, 5012)).toEqual(['5.01', '5.04']);
+    expect(raceTimes(5012, 5013)).toEqual(['5.012', '5.013']);
+    // Both ran out of time: the defender holds.
+    expect(raceTimes(45_000, 45_000)).toBeNull();
+    expect(attackerWins(ans(5, 45_000), ans(5, 45_000))).toBe(false);
   });
   it('a lone defender falls without a battle', () => {
     const g = line([0, 2], [1, 1], [1, 2]);

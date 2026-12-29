@@ -89,6 +89,15 @@ export function attackerWins(a: Answer, d: Answer): boolean {
   return a.score > 0 && a.timeMs < d.timeMs;
 }
 
+/** Two times in seconds, faster first, with just enough decimals to tell them apart. Null if they are the same to the millisecond. */
+export function raceTimes(a: number, b: number): [fast: string, slow: string] | null {
+  for (const digits of [1, 2, 3]) {
+    const [fast, slow] = [Math.min(a, b), Math.max(a, b)].map((ms) => (ms / 1000).toFixed(digits));
+    if (fast !== slow) return [fast, slow];
+  }
+  return null;
+}
+
 function reward(player: Player, answer: Answer, extra: number): number {
   let earned = 0;
   if (answer.score > 0) {

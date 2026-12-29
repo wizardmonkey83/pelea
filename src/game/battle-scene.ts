@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { answerBattle, wantsHelper } from '../core/ai.ts';
 import {
-  MAX_STRIKES, NO_ANSWER, callHelper, canCallHelper, isWalkover, resolveBattle, type Answer, type BattleResult, type Conquest,
+  MAX_STRIKES, NO_ANSWER, callHelper, canCallHelper, isWalkover, raceTimes, resolveBattle, type Answer, type BattleResult, type Conquest,
 } from '../core/conquest.ts';
 import { RACK_SIZE } from '../core/words.ts';
 import { BaseScene, type Action } from './base-scene.ts';
@@ -36,7 +36,9 @@ export abstract class BattleScene extends BaseScene {
   protected racks: string[] = [];
   protected duo = false;
   protected phase: 'intro' | 'spell' | 'clash' | 'result' = 'intro';
-  protected startedAt = 0;
+  /** When the letters came into view; nobody's time runs before that. */
+  private startedAt = Infinity;
+  private inView = false;
   protected lastBeep = 0;
   protected closing = false;
   /** Whether letters were fought over, rather than a lone animal overrun. */
@@ -123,7 +125,9 @@ export abstract class BattleScene extends BaseScene {
   }
 
   protected begin(): void {
-    this.phase = 'spell'; this.startedAt = this.now;
+    // Dealing can take a few frames' worth of time, which must not count against anyone.
+    this.phase = 'spell'; this.startedAt = Infinity; this.inView = false;
+    this.game.events.once('postrender', () => { this.inView = true; });
     // Only now are the squads settled.
     const limits = this.sides.map((s) => this.size(s.patch));
     this.racks = this.duo ? shared.lex.dealPair(Math.random, limits) : new Array<string>(2).fill(shared.lex.dealRack(Math.random));
@@ -136,10 +140,14 @@ export abstract class BattleScene extends BaseScene {
     });
   }
 
+  /** How long everyone has been able to see the letters. */
+  protected get elapsed(): number { return Math.max(0, this.now - this.startedAt); }
+
   update(time: number): void {
     this.pollPads(time);
     if (this.phase !== 'spell') return;
-    const elapsed = this.now - this.startedAt, left = Math.max(0, BATTLE_MS - elapsed);
+    if (this.inView && this.startedAt === Infinity) this.startedAt = this.now;
+    const { elapsed } = this, left = Math.max(0, BATTLE_MS - elapsed);
     this.bar.set(left / BATTLE_MS, left < 10_000 ? C.red : C.gold);
     this.sides.forEach((s, i) => {
       if (s.done) return;
@@ -193,7 +201,7 @@ export abstract class BattleScene extends BaseScene {
     const s = this.sides[i];
     if (this.phase !== 'spell' || s.done || !s.hand?.ready || !s.hand.word) return;
     const { word } = s.hand;
-    if (shared.lex.has(word)) { play('good'); this.lockIn(i, word, this.now - this.startedAt); return; }
+    if (shared.lex.has(word)) { play('good'); this.lockIn(i, word, Math.round(Math.min(BATTLE_MS, Math.max(0, this.pressedAt - this.startedAt)))); return; }
     s.strikes++;
     const out = s.strikes >= MAX_STRIKES;
     // Someone who strikes out against a second player looks just like someone who has played.
@@ -268,7 +276,7 @@ export abstract class BattleScene extends BaseScene {
     const whom = (i: number) => (you(i) ? null : this.name(i));
     const lines: string[] = [];
     if (walkover) lines.push(T.lone);
-    else if (a.score === d.score && a.score > 0) lines.push(T.tied((Math.min(a.timeMs, d.timeMs) / 1000).toFixed(1), (Math.max(a.timeMs, d.timeMs) / 1000).toFixed(1)));
+    else if (a.score === d.score && a.score > 0) { const times = raceTimes(a.timeMs, d.timeMs); lines.push(times ? T.tied(...times) : T.tiedTwice); }
     else {
       const [top, low] = [this.sides[winner].answer, this.sides[1 - winner].answer];
       if (top.word && low.word) lines.push(T.beats(written(top.word), written(low.word), top.score - low.score));
