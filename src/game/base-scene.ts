@@ -2,10 +2,13 @@ import Phaser from 'phaser';
 import { CARD_INK, HERO_W, dressCard, popIn, type CardLook } from './cards.ts';
 import { pads, seats } from './controllers.ts';
 import { CONTROLS } from './controls.ts';
+import { openDictionary } from './dictionary.ts';
 import { chip } from './hints.ts';
-import { C, FACE, H, W, button, buttonText, drawn, label, panel, place, plate, sharpen, spot, surface, title } from './theme.ts';
+import { LANGUAGES, languageOf } from './languages.ts';
+import { options, setOption } from './save.ts';
+import { C, FACE, H, W, button, buttonText, drawn, label, letterTile, panel, place, plate, sharpen, spot, surface, tickMark, title } from './theme.ts';
 import { isMuted, play, toggleMute } from './sfx.ts';
-import { T } from './text.ts';
+import { T, setText } from './text.ts';
 import { ICONS } from './toy.ts';
 import { musicOn, toggleMusic } from './music.ts';
 
@@ -209,24 +212,29 @@ export abstract class BaseScene extends Phaser.Scene {
 
   /** Closed with Back, Pause, a click outside, or the corner icon that opened it. */
   protected settings(start = 0): void {
-    const layer = this.add.container(0, 0).setDepth(1000), wide = 760, tall = 500, top = H / 2 - tall / 2, list = this.add.container(0, 0); let at = start;
-    const rows: { name: string; on?: () => boolean; does: () => void }[] = [
+    const layer = this.add.container(0, 0).setDepth(1000), wide = 760, tall = 616, top = H / 2 - tall / 2, list = this.add.container(0, 0); let at = start;
+    // Changing the language would change the letters in play, so a match keeps the one it began with.
+    const locked = !this.translated;
+    const rows: { name: string; on?: () => boolean; /** What it is set to now. */ is?: string; /** Why it cannot be changed here. */ not?: string; does: () => void }[] = [
       { name: T.sounds, on: () => !isMuted(), does: toggleMute }, { name: T.music, on: musicOn, does: toggleMusic },
-      { name: T.controls, does: () => { close(); this.showControls(() => this.settings(2)); } },
+      { name: T.language, is: languageOf(options().language).name, ...(locked && { not: T.languageLater }), does: () => this.chooseLanguage(this.dialog!, () => this.settings(2)) },
+      { name: T.controls, does: () => { close(); this.showControls(() => this.settings(3)); } },
     ];
     const close = () => { layer.destroy(); this.dialog = null; }, done = () => { close(); play('undo'); this.panelClosed(); };
-    const pick = (i: number) => { at = i; rows[i].does(); play('pick'); if (list.active) paint(); };
+    const pick = (i: number) => { at = i; if (rows[i].not) play('bad'); else { rows[i].does(); play('pick'); } if (list.active) paint(); };
     const outside = (p: Phaser.Input.Pointer) => { const { x, y } = spot(p); if (Math.abs(x - W / 2) > wide / 2 || Math.abs(y - H / 2) > tall / 2) done(); };
     layer.add([this.add.rectangle(W / 2, H / 2, W, H, 0x0c1030, 0.6).setInteractive().on('pointerdown', outside), panel(this, W / 2, H / 2, wide, tall), title(this, W / 2, top + 70, T.settings, 52), list]);
     const paint = () => {
       list.removeAll(true);
-      rows.forEach(({ name, on }, i) => {
+      rows.forEach(({ name, on, is, not }, i) => {
         const y = top + 190 + i * 116, picked = i === at;
         const zone = this.add.zone(W / 2, y, wide - 80, 96).setInteractive({ useHandCursor: true }).on('pointermove', () => { if (at !== i) { at = i; paint(); } }).on('pointerdown', () => pick(i));
-        list.add([plate(this, W / 2, y, wide - 80, 96, { top: picked ? 0x4a5da6 : 0x33417a, bottom: picked ? 0x35458a : 0x273364, edge: picked ? C.gold : 0x4a5a96, line: picked ? 4 : 2, r: 22, shade: 0.25 }), label(this, W / 2 - wide / 2 + 84, y - 1, name, 36, C.cream, 0)]);
+        list.add([plate(this, W / 2, y, wide - 80, 96, { top: picked ? 0x4a5da6 : 0x33417a, bottom: picked ? 0x35458a : 0x273364, edge: picked ? C.gold : 0x4a5a96, line: picked ? 4 : 2, r: 22, shade: 0.25 }), label(this, W / 2 - wide / 2 + 84, y - (not ? 17 : 1), name, 36, not ? C.mist : C.cream, 0)]);
+        if (not) list.add(label(this, W / 2 - wide / 2 + 84, y + 21, not, 23, C.mist, 0));
         const x = W / 2 + wide / 2 - 130;
         if (on) list.add([label(this, x - 84, y - 1, on() ? T.on : T.off, 28, on() ? C.green : C.mist), this.toggle(x, y, on())]);
-        else list.add(label(this, x + 32, y - 3, '›', 58, C.gold));
+        else if (!not) list.add(label(this, x + 32, y - 3, '›', 58, C.gold));
+        if (is) list.add(label(this, x + (not ? 40 : 6), y - 1, is, 28, C.mist, 1));
         list.add(zone);
       });
     };
@@ -236,6 +244,46 @@ export abstract class BaseScene extends Phaser.Scene {
       if (a === 'back' || a === 'menu') done();
     } };
     this.asked = null; paint(); popIn(this, layer, W / 2, H / 2);
+  }
+  /** Redraws the screen's own words in a new language. Only a screen that has this can change the language. */
+  protected translated?(): void;
+  /** A list on top of the settings, with room for many languages. Closing it goes back to them. */
+  private chooseLanguage(under: Dialog, after: () => void): void {
+    const count = LANGUAGES.length, columns = Math.min(3, Math.ceil(count / 5)), deep = Math.ceil(count / columns), cell = columns === 1 ? 560 : 430;
+    const wide = columns * cell + 100, tall = deep * 104 + 204, top = (H - tall) / 2, layer = this.add.container(0, 0).setDepth(1001), pop = this.add.container(0, 0), list = this.add.container(0, 0);
+    const now = LANGUAGES.findIndex((l) => l.id === options().language); let at = now;
+    const back = () => { layer.destroy(); this.dialog = under; play('undo'); };
+    const pick = (i: number) => {
+      if (i === now) { back(); return; }
+      layer.destroy(); under.close(); play('pick');
+      setOption('language', LANGUAGES[i].id); setText(LANGUAGES[i].id);
+      // Started now, so that the words are usually ready before the match is.
+      openDictionary().catch((err: unknown) => console.error(err));
+      this.translated?.(); after();
+    };
+    const outside = (p: Phaser.Input.Pointer) => { const { x, y } = spot(p); if (Math.abs(x - W / 2) > wide / 2 || Math.abs(y - H / 2) > tall / 2) back(); };
+    layer.add([this.add.rectangle(W / 2, H / 2, W, H, 0x0c1030, 0.6).setInteractive().on('pointerdown', outside), pop]);
+    pop.add([panel(this, W / 2, H / 2, wide, tall), title(this, W / 2, top + 64, T.language, 48), label(this, W / 2, top + 122, T.languageAbout, 26, C.mist), list]);
+    const paint = () => {
+      list.removeAll(true);
+      LANGUAGES.forEach(({ name, letter }, i) => {
+        const x = W / 2 + (Math.floor(i / deep) - (columns - 1) / 2) * cell, y = top + 212 + (i % deep) * 104, picked = i === at, left = x - cell / 2;
+        list.add([
+          plate(this, x, y, cell - 20, 88, { top: picked ? 0x4a5da6 : 0x33417a, bottom: picked ? 0x35458a : 0x273364, edge: picked ? C.gold : 0x4a5a96, line: picked ? 4 : 2, r: 22, shade: 0.25 }),
+          ...letterTile(this, left + 66, y - 1, letter), label(this, left + 116, y - 1, name, 34, C.cream, 0),
+          ...(i === now ? [tickMark(this, left + cell - 58, y)] : []),
+          this.add.zone(x, y, cell - 20, 96).setInteractive({ useHandCursor: true }).on('pointermove', () => { if (at !== i) { at = i; paint(); } }).on('pointerdown', () => pick(i)),
+        ]);
+      });
+    };
+    const step = (by: number) => { if (at + by >= 0 && at + by < count) { at += by; play('tick'); paint(); } };
+    this.dialog = { close: () => { layer.destroy(); under.close(); }, act: (a) => {
+      if (a === 'up' || a === 'down') { at = (at + (a === 'up' ? -1 : 1) + count) % count; play('tick'); paint(); }
+      if (a === 'left' || a === 'right') step(a === 'left' ? -deep : deep);
+      if (a === 'ok') pick(at);
+      if (a === 'back' || a === 'menu') back();
+    } };
+    paint(); popIn(this, pop, W / 2, H / 2);
   }
   /** A switch. */
   private toggle(x: number, y: number, on: boolean): Phaser.GameObjects.Image {
