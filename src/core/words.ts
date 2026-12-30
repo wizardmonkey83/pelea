@@ -40,7 +40,8 @@ export class Lexicon {
 
   /** Takes in more of a word list, so that a long one can be read a little at a time. */
   add(lines: string[]): void {
-    for (const line of lines) {
+    for (const rawLine of lines) {
+      const line = rawLine.replace(/\r$/, '');
       const word = line.slice(0, -1);
       const tier = Number(line.slice(-1));
       if (word.length < 2) continue;
