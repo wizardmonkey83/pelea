@@ -22,8 +22,8 @@ export class Definitions {
   }
   /** Takes in more of a file, so that a long one can be read a little at a time. */
   add(lines: string[]): void {
-    for (const line of lines) {
-      const [text, base, words = ''] = line.split('|');
+    for (const rawLine of lines) {
+      const [text, base, words = ''] = rawLine.replace(/\r$/, '').split('|');
       for (const entry of words.split(' ')) {
         const [spelled, how = ''] = entry.split('/');
         if (spelled) this.entries.set(plain(spelled), { spelled, how, base, text });

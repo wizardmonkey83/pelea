@@ -14,6 +14,21 @@ const BOOKS = {
 };
 const { en, es } = BOOKS;
 
+it('reads Windows dictionary lines in full and in batches', () => {
+  const words = 'cat2\r\ncats1\r\n';
+  const meanings = 'a feline|cat|cat cats/p\r\n';
+  const whole = { lex: new Lexicon(words), defs: new Definitions(meanings) };
+  const batched = { lex: new Lexicon(''), defs: new Definitions('') };
+  batched.lex.add(words.split('\n'));
+  batched.defs.add(meanings.split('\n'));
+
+  for (const { lex, defs } of [whole, batched]) {
+    expect(lex.solve('cat')).toEqual([expect.objectContaining({ word: 'cat', tier: 2 })]);
+    expect(lex.has('cats')).toBe(true);
+    expect(defs.meaning('cats')).toBe('plural of cat: a feline');
+  }
+});
+
 describe('meanings', () => {
   it('gives the everyday one, and says which word a form comes from', () => {
     expect(en.defs.meaning('robot')).toMatch(/mechanism/);
